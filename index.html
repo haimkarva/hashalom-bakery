@@ -660,6 +660,32 @@
             class="text-xs text-red-600 font-medium hidden"
           ></p>
         </div>
+
+        <!-- מסך אישור הזמנה מלא (מופיע במקום הטופס והפריטים לאחר שליחה מוצלחת) -->
+        <div
+          id="order-success"
+          class="hidden flex-col items-center justify-center text-center py-12 px-4 space-y-5 animate-fade-in"
+        >
+          <div
+            class="w-20 h-20 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-4xl shadow-sm"
+          >
+            ✓
+          </div>
+          <div>
+            <h4 class="font-display font-bold text-2xl text-espresso">
+              ההזמנה התקבלה בהצלחה!
+            </h4>
+            <p class="text-sm text-cocoa mt-2 leading-relaxed max-w-xs mx-auto">
+              פרטי ההזמנה נשלחו למאפייה ונחזור אליך בהקדם לאישור סופי.
+            </p>
+          </div>
+          <button
+            onclick="resetOrderAndClose()"
+            class="mt-4 w-full bg-espresso hover:bg-terracotta text-linen font-semibold py-4 rounded-2xl shadow-warm transition-colors active:scale-[0.98]"
+          >
+            סגור וחזור לתפריט
+          </button>
+        </div>
       </div>
 
       <!-- תחתית המגירה: סיכום וכפתור שליחה -->
@@ -690,17 +716,6 @@
         >
           <span>שלח הזמנה</span>
         </button>
-
-        <div
-          id="order-success"
-          class="hidden p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-center"
-        >
-          <div class="text-2xl mb-1">✅</div>
-          <div class="font-bold text-lg">ההזמנה התקבלה בהצלחה!</div>
-          <div class="text-sm mt-1">
-            פרטי ההזמנה נשלחו למאפייה ונחזור אליך בהקדם לאישור סופי.
-          </div>
-        </div>
       </div>
     </aside>
 
@@ -1214,6 +1229,14 @@
         }
         errorEl.classList.add("hidden");
 
+        // תאריך ושעת שליחת ההזמנה בפורמט ישראלי
+        const now = new Date();
+        const orderDate = now.toLocaleDateString("he-IL");
+        const orderTime = now.toLocaleTimeString("he-IL", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+
         const { items, subtotal, deliveryFee, total } = getCartTotals();
 
         const itemsList = items
@@ -1225,6 +1248,7 @@
 
         const lines = [
           `שלום מאפיית השלום! אשמח לבצע הזמנה חדשה:`,
+          `*מועד ההזמנה:* ${orderDate} | ${orderTime}`,
           ``,
           `*פירוט ההזמנה:*`,
           itemsList,
@@ -1259,6 +1283,8 @@
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
+              orderDate,
+              orderTime,
               customerName: name,
               customerPhone: phone,
               deliveryMethod,
@@ -1280,16 +1306,19 @@
             if (el) el.disabled = true;
           });
 
-          // נעילה סופית של הכפתור
-          if (submitBtn) {
-            submitBtn.textContent = "ההזמנה נשלחה ✓";
-            submitBtn.disabled = true;
-          }
+          // הסתרת הפריטים, הטופס והסיכום בתחתית
+          document
+            .getElementById("cart-items-container")
+            .classList.add("hidden");
+          document
+            .getElementById("checkout-form-section")
+            .classList.add("hidden");
+          document.getElementById("cart-footer").classList.add("hidden");
 
-          // הצגת כרטיס האישור המעוצב
+          // הצגת מסך האישור המרכזי
           if (successEl) {
             successEl.classList.remove("hidden");
-            successEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            successEl.classList.add("flex");
           }
         } catch (err) {
           console.error("שגיאה בשליחת ההזמנה:", err);
@@ -1304,6 +1333,44 @@
             submitBtn.textContent = "שלח הזמנה";
           }
         }
+      }
+
+      // איפוס מלא של העגלה והטופס וסגירת המגירה
+      function resetOrderAndClose() {
+        cart = {};
+        isSubmitting = false;
+
+        [
+          "customer-name",
+          "customer-phone",
+          "customer-address",
+          "customer-notes",
+        ].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.value = "";
+            el.disabled = false;
+          }
+        });
+
+        const submitBtn = document.getElementById("submit-order-btn");
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "שלח הזמנה";
+        }
+
+        const successEl = document.getElementById("order-success");
+        if (successEl) {
+          successEl.classList.add("hidden");
+          successEl.classList.remove("flex");
+        }
+        document
+          .getElementById("cart-items-container")
+          .classList.remove("hidden");
+
+        renderProducts();
+        updateCartUI();
+        closeCart();
       }
 
       loadProductsFromSheet();
