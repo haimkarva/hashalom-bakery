@@ -840,6 +840,7 @@
       const DELIVERY_FEE = 20;
       const MAKE_WEBHOOK_URL =
         "https://hook.eu1.make.com/t18qdp3mo7lifs8ife1i6uz813ry8vif";
+      const BAKERY_NAME = "מאפיית השלום";
 
       // קטגוריות התפריט
       const CATEGORIES = [
@@ -1021,7 +1022,6 @@
         if (!SHEET_CSV_URL || SHEET_CSV_URL.includes("הדבק_כאן")) return;
 
         try {
-          // מוסיפים timestamp כדי לעקוף את ה-cache של הדפדפן
           const separator = SHEET_CSV_URL.includes("?") ? "&" : "?";
           const res = await fetch(
             `${SHEET_CSV_URL}${separator}_=${Date.now()}`,
@@ -1053,7 +1053,6 @@
             });
 
           if (loaded.length > 0) {
-            // מעדכן את המוצרים באתר ומצייר מחדש את הקטלוג
             PRODUCTS.length = 0;
             PRODUCTS.push(...loaded);
             renderProducts();
@@ -1061,6 +1060,35 @@
         } catch (err) {
           console.warn("משתמש בנתוני הגיבוי המקומיים:", err);
         }
+      }
+
+      // עזרי ניקוי ובניית קישור וואטסאפ ל-Webhook
+      function sanitizeForUrlText(value) {
+        if (!value) return "";
+        return String(value)
+          .replace(/[\r\n]+/g, ", ")
+          .replace(/["'״׳]/g, "")
+          .replace(/\s{2,}/g, " ")
+          .trim();
+      }
+
+      function toInternationalPhone972(rawPhone) {
+        const digits = String(rawPhone || "").replace(/\D/g, "");
+        if (!digits) return "";
+        if (digits.startsWith("972")) return digits;
+        if (digits.startsWith("0")) return `972${digits.slice(1)}`;
+        return `972${digits}`;
+      }
+
+      function buildItemsSummary(items, maxItems = 6) {
+        const formatted = items.map(
+          ({ product, qty }) => `${qty}x ${sanitizeForUrlText(product.name)}`,
+        );
+        if (formatted.length <= maxItems) {
+          return formatted.join(", ");
+        }
+        const remaining = formatted.length - maxItems;
+        return `${formatted.slice(0, maxItems).join(", ")} + עוד ${remaining}`;
       }
 
       // מצב האפליקציה (State)
@@ -1076,19 +1104,17 @@
         const text = document.getElementById("top-status-text");
         if (!banner || !dot || !text) return;
 
-        // חישוב יום ושעה נוכחיים לפי שעון ישראל
         const now = new Date();
         const ilNow = new Date(
           now.toLocaleString("en-US", { timeZone: "Asia/Jerusalem" }),
         );
-        const day = ilNow.getDay(); // 0 = ראשון, 5 = שישי, 6 = שבת
+        const day = ilNow.getDay();
         const currentMinutes = ilNow.getHours() * 60 + ilNow.getMinutes();
 
         let isOpen = false;
         let statusText = "";
 
         if (day >= 0 && day <= 4) {
-          // ימים א' – ה': 06:30 עד 19:00
           const openMin = 6 * 60 + 30;
           const closeMin = 19 * 60;
           if (currentMinutes >= openMin && currentMinutes < closeMin) {
@@ -1103,7 +1129,6 @@
                 : "סגור כרגע • נפתח מחר ב-06:30 • ניתן להזמין מראש";
           }
         } else if (day === 5) {
-          // יום שישי: 06:00 עד 14:30
           const openMin = 6 * 60;
           const closeMin = 14 * 60 + 30;
           if (currentMinutes >= openMin && currentMinutes < closeMin) {
@@ -1115,7 +1140,6 @@
             statusText = "סגור לשבת • נפתח ביום ראשון ב-06:30";
           }
         } else {
-          // שבת
           statusText = "סגור בשבת • נפתח מחר ב-06:30 • שבוע טוב!";
         }
 
@@ -1140,7 +1164,7 @@
         updateDeliveryButtons();
         updateCartUI();
         updateStoreStatus();
-        setInterval(updateStoreStatus, 60000); // רענון אוטומטי כל דקה
+        setInterval(updateStoreStatus, 60000);
       });
 
       // רינדור כפתורי הקטגוריות
@@ -1276,13 +1300,16 @@
       function getCartTotals() {
         let totalCount = 0;
         let subtotal = 0;
-        const items = Object.entries(cart).map(([id, qty]) => {
-          const product = PRODUCTS.find((p) => p.id === Number(id));
-          const lineTotal = product.price * qty;
-          totalCount += qty;
-          subtotal += lineTotal;
-          return { product, qty, lineTotal };
-        });
+        const items = Object.entries(cart)
+          .map(([id, qty]) => {
+            const product = PRODUCTS.find((p) => p.id === Number(id));
+            if (!product) return null;
+            const lineTotal = product.price * qty;
+            totalCount += qty;
+            subtotal += lineTotal;
+            return { product, qty, lineTotal };
+          })
+          .filter(Boolean);
         const deliveryFee =
           totalCount > 0 && deliveryMethod === "delivery" ? DELIVERY_FEE : 0;
         return {
@@ -1405,7 +1432,7 @@
 
       // שליחת הזמנה ל-Make.com (טלגרם)
       async function submitOrder() {
-        if (isSubmitting) return; // מניעת לחיצה כפולה
+        if (isSubmitting) return;
 
         const submitBtn = document.getElementById("submit-order-btn");
         const errorEl = document.getElementById("form-error");
@@ -1420,7 +1447,6 @@
         const address = addressEl.value.trim();
         const notes = notesEl.value.trim();
 
-        // אימות שדות חובה
         if (!name || !phone || (deliveryMethod === "delivery" && !address)) {
           errorEl.textContent =
             "נא למלא שם מלא, מספר טלפון" +
@@ -1430,7 +1456,6 @@
         }
         errorEl.classList.add("hidden");
 
-        // תאריך ושעת שליחת ההזמנה בפורמט ישראלי
         const now = new Date();
         const orderDate = now.toLocaleDateString("he-IL");
         const pad = (n) => String(n).padStart(2, "0");
@@ -1453,7 +1478,7 @@
           .join("\n");
 
         const lines = [
-          `שלום מאפיית השלום! אשמח לבצע הזמנה חדשה:`,
+          `שלום ${BAKERY_NAME}! אשמח לבצע הזמנה חדשה:`,
           `*מספר הזמנה:* ${orderNumber}`,
           `*מועד ההזמנה:* ${orderDate} | ${orderTime}`,
           ``,
@@ -1478,7 +1503,27 @@
 
         const message = lines.join("\n");
 
-        // נעילת הכפתור בזמן השליחה ל-Make
+        // בניית פירוט נקי וקישור וואטסאפ מוכן ל-Make
+        const cleanBakeryName = sanitizeForUrlText(BAKERY_NAME);
+        const phone972 = toInternationalPhone972(phone);
+        const cleanNotes = sanitizeForUrlText(notes);
+        const itemsSummary = buildItemsSummary(items);
+        const actionLabel =
+          deliveryMethod === "delivery" ? "מוכנה למשלוח" : "מוכנה לאיסוף";
+
+        const whatsappParts = [
+          `${cleanBakeryName} - הזמנה ${orderNumber} ${actionLabel}`,
+          itemsSummary ? `פריטים: ${itemsSummary}` : "",
+          `סה"כ: ${total} ש"ח`,
+          cleanNotes ? `הערות: ${cleanNotes}` : "",
+        ].filter(Boolean);
+
+        const whatsappUrl = phone972
+          ? `https://wa.me/${phone972}?text=${encodeURIComponent(
+              whatsappParts.join(". "),
+            )}`
+          : "";
+
         isSubmitting = true;
         if (submitBtn) {
           submitBtn.disabled = true;
@@ -1495,12 +1540,15 @@
               orderTime,
               customerName: name,
               customerPhone: phone,
+              customerPhone972: phone972,
               deliveryMethod,
               address,
               notes,
               subtotal,
               deliveryFee,
               total,
+              itemsSummary,
+              whatsappUrl,
               message,
             }),
           });
@@ -1509,12 +1557,10 @@
             throw new Error("Webhook request failed");
           }
 
-          // נעילת כל שדות הטופס כדי שלא ניתן יהיה לערוך אחרי השליחה
           [nameEl, phoneEl, addressEl, notesEl].forEach((el) => {
             if (el) el.disabled = true;
           });
 
-          // הסתרת הפריטים, הטופס והסיכום בתחתית
           document
             .getElementById("cart-items-container")
             .classList.add("hidden");
@@ -1523,13 +1569,11 @@
             .classList.add("hidden");
           document.getElementById("cart-footer").classList.add("hidden");
 
-          // הצגת מספר ההזמנה בתוך מסך האישור
           const orderNumberEl = document.getElementById("order-number-display");
           if (orderNumberEl) {
             orderNumberEl.textContent = orderNumber;
           }
 
-          // הצגת מסך האישור המרכזי
           if (successEl) {
             successEl.classList.remove("hidden");
             successEl.classList.add("flex");
@@ -1540,7 +1584,6 @@
             "אירעה שגיאה בשליחת ההזמנה. נא לנסות שוב בעוד רגע.";
           errorEl.classList.remove("hidden");
 
-          // במקרה של תקלת רשת בלבד — משחררים את הכפתור לניסיון חוזר
           isSubmitting = false;
           if (submitBtn) {
             submitBtn.disabled = false;
@@ -1586,32 +1629,8 @@
         renderProducts();
         updateCartUI();
         closeCart();
-        function openAccessibilityModal() {
-          const modal = document.getElementById("accessibility-modal");
-          if (!modal) return;
-          modal.classList.remove("hidden");
-          modal.classList.add("flex");
-          document.body.style.overflow = "hidden";
-        }
-
-        function closeAccessibilityModal() {
-          const modal = document.getElementById("accessibility-modal");
-          if (!modal) return;
-          modal.classList.add("hidden");
-          modal.classList.remove("flex");
-          document.body.style.overflow = "";
-        }
-
-        // סגירת הסל או מודאל הנגישות בלחיצה על Escape במקלדת
-        document.addEventListener("keydown", (e) => {
-          if (e.key === "Escape") {
-            closeAccessibilityModal();
-            closeCart();
-          }
-        });
       }
 
-      loadProductsFromSheet();
       function openAccessibilityModal() {
         const modal = document.getElementById("accessibility-modal");
         if (!modal) return;
@@ -1628,13 +1647,14 @@
         document.body.style.overflow = "";
       }
 
-      // סגירת הסל או מודאל הנגישות בלחיצה על Escape במקלדת
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
           closeAccessibilityModal();
           closeCart();
         }
       });
+
+      loadProductsFromSheet();
     </script>
   </body>
 </html>
