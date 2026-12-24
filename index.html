@@ -789,6 +789,8 @@
       const SHEET_CSV_URL =
         "https://docs.google.com/spreadsheets/d/e/2PACX-1vTgAohSt9wBtZfUscfqNeQ99qHUOe94XXS9Et80iteVRhDNHGck83BQ8En6Sj1kcMOUlQcTrfr6su4J/pub?gid=241024717&single=true&output=csv";
       const DELIVERY_FEE = 20;
+      const MAKE_WEBHOOK_URL =
+        "https://hook.eu1.make.com/t18qdp3mo7lifs8ife1i6uz813ry8vif";
 
       // קטגוריות התפריט
       const CATEGORIES = [
@@ -1260,7 +1262,7 @@
       }
 
       // שליחת הזמנה מסודרת לוואטסאפ
-      function sendOrderToWhatsApp() {
+      async function sendOrderToWhatsApp() {
         const errorEl = document.getElementById("form-error");
         const name = document.getElementById("customer-name").value.trim();
         const phone = document.getElementById("customer-phone").value.trim();
@@ -1313,16 +1315,39 @@
         const message = lines.join("\n");
         lastFormattedMessage = message;
 
-        // פתיחת וואטסאפ בכרטיסייה חדשה
-        const url = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(message)}`;
-        window.open(url, "_blank", "noopener,noreferrer");
+        // שליחת ההזמנה ברקע ל-Make.com במקום לפתוח וואטסאפ ללקוח
+        try {
+          const res = await fetch(MAKE_WEBHOOK_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              customerName: name,
+              customerPhone: phone,
+              deliveryMethod,
+              address,
+              notes,
+              subtotal,
+              deliveryFee,
+              total,
+              message,
+            }),
+          });
 
-        // הצגת חלון תצוגה מקדימה והעתקה נוחה לבדיקה
-        document.getElementById("preview-message-text").textContent = message;
-        document.getElementById("preview-modal").classList.remove("hidden");
-        document.getElementById("preview-modal").classList.add("flex");
+          if (!res.ok) {
+            throw new Error("Webhook request failed");
+          }
+
+          // הצגת חלון תצוגה מקדימה / אישור הזמנה
+          document.getElementById("preview-message-text").textContent = message;
+          document.getElementById("preview-modal").classList.remove("hidden");
+          document.getElementById("preview-modal").classList.add("flex");
+        } catch (err) {
+          console.error("שגיאה בשליחת ההזמנה:", err);
+          errorEl.textContent =
+            "אירעה שגיאה בשליחת ההזמנה. נא לנסות שוב בעוד רגע.";
+          errorEl.classList.remove("hidden");
+        }
       }
-
       function openDirectWhatsApp() {
         const text = "שלום מאפיית השלום! אשמח לשאול לגבי הזמנה / משלוח.";
         const url = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(text)}`;
