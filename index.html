@@ -539,6 +539,13 @@
           class="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-linen/60"
         >
           <p>© <span id="year"></span> מאפיית השלום. כל הזכויות שמורות.</p>
+          <button
+            type="button"
+            onclick="openAccessibilityModal()"
+            class="underline hover:text-linen transition-colors cursor-pointer"
+          >
+            הצהרת נגישות
+          </button>
           <p>נאפה באהבה רבה מחמצת טבעית ✨</p>
         </div>
       </div>
@@ -747,7 +754,70 @@
         </button>
       </div>
     </aside>
+    <!-- ======================= ACCESSIBILITY MODAL ======================= -->
+    <div
+      id="accessibility-modal"
+      class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-espresso/60 backdrop-blur-xs animate-fade-in"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="accessibility-title"
+      onclick="if (event.target === this) closeAccessibilityModal();"
+    >
+      <div
+        class="bg-linen text-espresso rounded-3xl shadow-2xl max-w-lg w-full p-6 sm:p-8 relative max-h-[85vh] overflow-y-auto border border-espresso/10"
+      >
+        <button
+          type="button"
+          onclick="closeAccessibilityModal()"
+          aria-label="סגירת הצהרת נגישות"
+          class="absolute top-4 left-4 p-2 rounded-xl hover:bg-parchment text-cocoa transition-colors"
+        >
+          <svg
+            class="w-5 h-5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M6 18L18 6M6 6l12 12"
+            />
+          </svg>
+        </button>
 
+        <h3
+          id="accessibility-title"
+          class="font-display font-bold text-2xl mb-4 text-espresso"
+        >
+          הצהרת נגישות
+        </h3>
+        <div class="space-y-3 text-sm text-cocoa leading-relaxed">
+          <p>
+            אנו ב״מאפיית השלום״ פועלים כדי להנגיש את האתר לכלל הלקוחות, כולל
+            אנשים עם מוגבלות, ומתאימים אותו בהתאם להנחיות הנגישות המקובלות.
+          </p>
+          <p><strong>מה בוצע באתר:</strong></p>
+          <ul class="list-disc pr-5 space-y-1">
+            <li>שימוש בכותרות ומבנה HTML סמנטי לניווט נוח.</li>
+            <li>טקסט חלופי (Alt) לתמונות ותיוג ברור לכפתורי פעולה.</li>
+            <li>אפשרות לניווט במקלדת (Tab / Enter / Escape לסגירת חלונות).</li>
+            <li>
+              התאמה מלאה למסכים ניידים (Responsive) וניגודיות צבעים ברורה.
+            </li>
+          </ul>
+          <p>
+            <strong>נתקלתם בבעיה או קושי?</strong> נשמח לעזור ולקבל משוב בטלפון
+            <span dir="ltr" class="font-semibold text-espresso"
+              >050-000-0000</span
+            >
+            או במאפייה בכתובת רחוב השלום 12.
+          </p>
+          <p class="text-xs text-cocoa/70 pt-2">עודכן לאחרונה: דצמבר 2026</p>
+        </div>
+      </div>
+    </div>
     <!-- ======================= JAVASCRIPT LOGIC ======================= -->
     <script>
       // =========================================================================
@@ -1492,9 +1562,55 @@
         renderProducts();
         updateCartUI();
         closeCart();
+        function openAccessibilityModal() {
+          const modal = document.getElementById("accessibility-modal");
+          if (!modal) return;
+          modal.classList.remove("hidden");
+          modal.classList.add("flex");
+          document.body.style.overflow = "hidden";
+        }
+
+        function closeAccessibilityModal() {
+          const modal = document.getElementById("accessibility-modal");
+          if (!modal) return;
+          modal.classList.add("hidden");
+          modal.classList.remove("flex");
+          document.body.style.overflow = "";
+        }
+
+        // סגירת הסל או מודאל הנגישות בלחיצה על Escape במקלדת
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") {
+            closeAccessibilityModal();
+            closeCart();
+          }
+        });
       }
 
       loadProductsFromSheet();
+      function openAccessibilityModal() {
+        const modal = document.getElementById("accessibility-modal");
+        if (!modal) return;
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+        document.body.style.overflow = "hidden";
+      }
+
+      function closeAccessibilityModal() {
+        const modal = document.getElementById("accessibility-modal");
+        if (!modal) return;
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+        document.body.style.overflow = "";
+      }
+
+      // סגירת הסל או מודאל הנגישות בלחיצה על Escape במקלדת
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeAccessibilityModal();
+          closeCart();
+        }
+      });
     </script>
   </body>
 </html>
