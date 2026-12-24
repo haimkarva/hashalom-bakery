@@ -4,7 +4,7 @@ A responsive showcase and ordering website for **HaShalom Bakery** (`מאפיי�
 
 ## Live Demo
 
-- **Production:** [https://YOUR-SITE.vercel.app](https:// hashalom-bakery.vercel.app)
+- **Production:** [https://hashalom-bakery.vercel.app]
 
 ## Key Features
 
