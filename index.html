@@ -954,7 +954,7 @@
 
       // מצב האפליקציה (State)
       let activeCategory = "all";
-      let cart = {}; // מבנה: { productId: quantity }
+      let cart = JSON.parse(localStorage.getItem("shalom_bakery_cart") || "{}");
       let deliveryMethod = "delivery"; // 'delivery' | 'pickup'
       let isSubmitting = false;
 
@@ -1061,12 +1061,14 @@
         } else {
           cart[productId] = next;
         }
+        localStorage.setItem("shalom_bakery_cart", JSON.stringify(cart));
         renderProducts();
         updateCartUI();
       }
 
       function removeItem(productId) {
         delete cart[productId];
+        localStorage.setItem("shalom_bakery_cart", JSON.stringify(cart));
         renderProducts();
         updateCartUI();
       }
@@ -1338,6 +1340,7 @@
       // איפוס מלא של העגלה והטופס וסגירת המגירה
       function resetOrderAndClose() {
         cart = {};
+        localStorage.removeItem("shalom_bakery_cart");
         isSubmitting = false;
 
         [
