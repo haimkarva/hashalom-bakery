@@ -711,7 +711,18 @@
             <h4 class="font-display font-bold text-2xl text-espresso">
               ההזמנה התקבלה בהצלחה!
             </h4>
-            <p class="text-sm text-cocoa mt-2 leading-relaxed max-w-xs mx-auto">
+            <!-- זה מה שנוסף: תיבת מספר ההזמנה -->
+            <div
+              class="mt-3 inline-flex items-center gap-2 bg-parchment border border-espresso/10 px-4 py-2 rounded-xl"
+            >
+              <span class="text-xs text-cocoa">מספר הזמנה:</span>
+              <span
+                id="order-number-display"
+                dir="ltr"
+                class="font-mono font-bold text-sm text-espresso tracking-wide"
+              ></span>
+            </div>
+            <p class="text-sm text-cocoa mt-3 leading-relaxed max-w-xs mx-auto">
               פרטי ההזמנה נשלחו למאפייה ונחזור אליך בהקדם לאישור סופי.
             </p>
           </div>
@@ -1422,6 +1433,11 @@
         // תאריך ושעת שליחת ההזמנה בפורמט ישראלי
         const now = new Date();
         const orderDate = now.toLocaleDateString("he-IL");
+        const pad = (n) => String(n).padStart(2, "0");
+        const datePart = `${pad(now.getDate())}${pad(now.getMonth() + 1)}${String(now.getFullYear()).slice(-2)}`;
+        const timePart = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+        const randPart = Math.floor(10 + Math.random() * 90);
+        const orderNumber = `HS-${datePart}-${timePart}-${randPart}`;
         const orderTime = now.toLocaleTimeString("he-IL", {
           hour: "2-digit",
           minute: "2-digit",
@@ -1438,6 +1454,7 @@
 
         const lines = [
           `שלום מאפיית השלום! אשמח לבצע הזמנה חדשה:`,
+          `*מספר הזמנה:* ${orderNumber}`,
           `*מועד ההזמנה:* ${orderDate} | ${orderTime}`,
           ``,
           `*פירוט ההזמנה:*`,
@@ -1474,6 +1491,7 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               orderDate,
+              orderNumber,
               orderTime,
               customerName: name,
               customerPhone: phone,
@@ -1504,6 +1522,12 @@
             .getElementById("checkout-form-section")
             .classList.add("hidden");
           document.getElementById("cart-footer").classList.add("hidden");
+
+          // הצגת מספר ההזמנה בתוך מסך האישור
+          const orderNumberEl = document.getElementById("order-number-display");
+          if (orderNumberEl) {
+            orderNumberEl.textContent = orderNumber;
+          }
 
           // הצגת מסך האישור המרכזי
           if (successEl) {
