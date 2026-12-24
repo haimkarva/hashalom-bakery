@@ -26,8 +26,6 @@
               wheat: "#B86B35",
               terracotta: "#8D4925",
               crust: "#D4A373",
-              whatsapp: "#25D366",
-              whatsappDark: "#1EBE57",
             },
             fontFamily: {
               sans: ["Heebo", "sans-serif"],
@@ -379,7 +377,7 @@
           </div>
           <p class="text-cocoa text-sm max-w-md">
             הוסיפו פריטים לסל, בחרו משלוח עד הבית או איסוף עצמי ושלחו את ההזמנה
-            ישירות לוואטסאפ שלנו.
+            ישירות למאפייה.
           </p>
         </div>
 
@@ -516,19 +514,6 @@
         </div>
       </div>
     </footer>
-
-    <!-- ======================= FLOATING WHATSAPP BUTTON ======================= -->
-    <button
-      onclick="openDirectWhatsApp()"
-      aria-label="פתיחת שיחה בווטסאפ"
-      class="fixed bottom-6 left-6 z-30 w-14 h-14 rounded-full bg-whatsapp hover:bg-whatsappDark text-white shadow-2xl flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
-    >
-      <svg class="w-8 h-8 fill-current" viewBox="0 0 24 24">
-        <path
-          d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm.029 18.88c-1.161 0-2.305-.292-3.318-.844l-3.677.964.984-3.595c-.607-1.052-.927-2.246-.926-3.468.001-3.825 3.113-6.937 6.937-6.937 1.856.001 3.598.723 4.907 2.034 1.31 1.311 2.031 3.054 2.03 4.908-.001 3.825-3.113 6.938-6.937 6.938z"
-        />
-      </svg>
-    </button>
 
     <!-- ======================= SLIDE-OVER CART DRAWER ======================= -->
     <div
@@ -677,7 +662,7 @@
         </div>
       </div>
 
-      <!-- תחתית המגירה: סיכום וכפתור וואטסאפ -->
+      <!-- תחתית המגירה: סיכום וכפתור שליחה -->
       <div
         id="cart-footer"
         class="p-5 bg-white border-t border-espresso/10 space-y-4 hidden"
@@ -699,86 +684,32 @@
           </div>
         </div>
         <button
-          onclick="sendOrderToWhatsApp()"
-          class="w-full inline-flex items-center justify-center gap-2.5 bg-whatsapp hover:bg-whatsappDark text-white font-bold py-4 rounded-2xl shadow-warm transition-all active:scale-[0.98] text-base"
+          id="submit-order-btn"
+          onclick="submitOrder()"
+          class="w-full inline-flex items-center justify-center gap-2.5 bg-wheat hover:bg-terracotta text-white font-bold py-4 rounded-2xl shadow-warm transition-all active:scale-[0.98] text-base disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          <!-- <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24">
-            <path
-              d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm.029 18.88c-1.161 0-2.305-.292-3.318-.844l-3.677.964.984-3.595c-.607-1.052-.927-2.246-.926-3.468.001-3.825 3.113-6.937 6.937-6.937 1.856.001 3.598.723 4.907 2.034 1.31 1.311 2.031 3.054 2.03 4.908-.001 3.825-3.113 6.938-6.937 6.938z"
-            />
-          </svg> -->
           <span>שלח הזמנה</span>
         </button>
+
+        <div
+          id="order-success"
+          class="hidden p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-center"
+        >
+          <div class="text-2xl mb-1">✅</div>
+          <div class="font-bold text-lg">ההזמנה התקבלה בהצלחה!</div>
+          <div class="text-sm mt-1">
+            פרטי ההזמנה נשלחו למאפייה ונחזור אליך בהקדם לאישור סופי.
+          </div>
+        </div>
       </div>
     </aside>
-
-    <!-- ======================= WHATSAPP PREVIEW MODAL ======================= -->
-    <div
-      id="preview-modal"
-      class="fixed inset-0 bg-espresso/60 backdrop-blur-sm z-[60] hidden items-center justify-center p-4"
-    >
-      <div
-        class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-espresso/10 space-y-4"
-      >
-        <div class="flex items-center justify-between">
-          <h3 class="font-display font-bold text-2xl text-espresso">
-            ההזמנה בהצלחה התקבלה!
-          </h3>
-          <p>
-            פרטי ההזמנה נשלחו למאפייה ונחזור אליך בהקדם לאישור סופי. ניתן להעתיק
-            את פרטי ההזמנה לשמירה:
-          </p>
-          <button
-            onclick="closePreviewModal()"
-            class="p-1.5 rounded-lg hover:bg-parchment text-cocoa"
-          >
-            <svg
-              class="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </button>
-        </div>
-        <p class="text-sm text-cocoa">
-          חלון הוואטסאפ נפתח עם נוסח ההזמנה. תוכלו גם להעתיק את ההודעה מכאן בכל
-          רגע:
-        </p>
-        <pre
-          id="preview-message-text"
-          class="bg-linen border border-espresso/10 rounded-2xl p-4 text-xs sm:text-sm text-espresso whitespace-pre-wrap font-sans max-h-60 overflow-y-auto leading-relaxed"
-        ></pre>
-        <div class="flex gap-3 pt-2">
-          <button
-            onclick="copyOrderMessage()"
-            id="copy-btn"
-            class="flex-1 bg-espresso hover:bg-terracotta text-white font-semibold py-3 rounded-xl transition-colors text-sm"
-          >
-            העתק הודעה
-          </button>
-          <button
-            onclick="closePreviewModal()"
-            class="px-5 py-3 rounded-xl bg-parchment hover:bg-espresso/10 text-espresso font-medium text-sm transition-colors"
-          >
-            סגור
-          </button>
-        </div>
-      </div>
-    </div>
 
     <!-- ======================= JAVASCRIPT LOGIC ======================= -->
     <script>
       // =========================================================================
-      // הגדרות ראשיות - יש לעדכן כאן את מספר הוואטסאפ האמיתי של מאפיית השלום
+      // הגדרות ראשיות
       // =========================================================================
-      const WHATSAPP_PHONE = "972500000000"; // יש להחליף במספר הוואטסאפ של מאפיית השלום (בפורמט בינלאומי ללא + או מקפים)
+
       const SHEET_CSV_URL =
         "https://docs.google.com/spreadsheets/d/e/2PACX-1vTgAohSt9wBtZfUscfqNeQ99qHUOe94XXS9Et80iteVRhDNHGck83BQ8En6Sj1kcMOUlQcTrfr6su4J/pub?gid=241024717&single=true&output=csv";
       const DELIVERY_FEE = 20;
@@ -925,6 +856,7 @@
             "https://images.unsplash.com/photo-1519915028121-7d3463d20b13?auto=format&fit=crop&w=800&q=80",
         },
       ];
+
       function parseCSV(text) {
         const rows = [];
         let row = [],
@@ -998,17 +930,18 @@
             // מעדכן את המוצרים באתר ומצייר מחדש את הקטלוג
             PRODUCTS.length = 0;
             PRODUCTS.push(...loaded);
-            renderProducts(); // או שם הפונקציה שמציירת את המוצרים אצלך בקובץ
+            renderProducts();
           }
         } catch (err) {
           console.warn("משתמש בנתוני הגיבוי המקומיים:", err);
         }
       }
+
       // מצב האפליקציה (State)
       let activeCategory = "all";
       let cart = {}; // מבנה: { productId: quantity }
       let deliveryMethod = "delivery"; // 'delivery' | 'pickup'
-      let lastFormattedMessage = "";
+      let isSubmitting = false;
 
       // אתחול הדף
       document.addEventListener("DOMContentLoaded", () => {
@@ -1025,15 +958,15 @@
         container.innerHTML = CATEGORIES.map((cat) => {
           const isActive = cat.id === activeCategory;
           return `
-                    <button onclick="setCategory('${cat.id}')"
-                            class="whitespace-nowrap px-5 py-2.5 rounded-full text-sm font-semibold transition-all ${
-                              isActive
-                                ? "bg-espresso text-linen shadow-warm"
-                                : "bg-white text-cocoa border border-espresso/10 hover:border-wheat hover:text-espresso"
-                            }">
-                        ${cat.label}
-                    </button>
-                `;
+            <button onclick="setCategory('${cat.id}')"
+                    class="whitespace-nowrap px-5 py-2.5 rounded-full text-sm font-semibold transition-all ${
+                      isActive
+                        ? "bg-espresso text-linen shadow-warm"
+                        : "bg-white text-cocoa border border-espresso/10 hover:border-wheat hover:text-espresso"
+                    }">
+              ${cat.label}
+            </button>
+          `;
         }).join("");
       }
 
@@ -1055,51 +988,51 @@
           .map((product) => {
             const qty = cart[product.id] || 0;
             return `
-                    <article class="bg-white rounded-3xl overflow-hidden shadow-warm hover:shadow-warmHover border border-espresso/5 flex flex-col transition-all duration-300 group">
-                        <div class="relative h-56 overflow-hidden bg-parchment">
-                            <img src="${product.image}" alt="${product.name}"
-                                 loading="lazy"
-                                 onerror="this.src='https://placehold.co/800x600/F3ECE1/3E2723?text=${encodeURIComponent(product.name)}'"
-                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                            ${
-                              product.tag
-                                ? `
-                                <span class="absolute top-3 right-3 bg-linen/95 backdrop-blur-sm text-espresso text-xs font-bold px-3 py-1 rounded-full shadow-sm">
-                                    ${product.tag}
-                                </span>
-                            `
-                                : ""
-                            }
-                        </div>
-                        <div class="p-6 flex-1 flex flex-col">
-                            <div class="flex items-start justify-between gap-3 mb-2">
-                                <h3 class="font-display font-bold text-xl text-espresso leading-snug">${product.name}</h3>
-                                <span class="font-bold text-lg text-wheat shrink-0">₪${product.price}</span>
-                            </div>
-                            <p class="text-cocoa text-sm leading-relaxed mb-6 flex-1">${product.description}</p>
-                            
-                            ${
-                              qty === 0
-                                ? `
-                                <button onclick="changeQuantity(${product.id}, 1)"
-                                        class="w-full inline-flex items-center justify-center gap-2 bg-parchment hover:bg-espresso text-espresso hover:text-linen font-semibold py-3 rounded-2xl transition-colors active:scale-[0.98]">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                                    </svg>
-                                    <span>הוסף לסל</span>
-                                </button>
-                            `
-                                : `
-                                <div class="flex items-center justify-between bg-espresso text-linen rounded-2xl p-1.5">
-                                    <button onclick="changeQuantity(${product.id}, 1)" class="w-10 h-10 rounded-xl bg-linen/15 hover:bg-linen/25 flex items-center justify-center font-bold text-lg transition-colors" aria-label="הוסף אחד">+</button>
-                                    <span class="font-bold text-base">${qty} בסל</span>
-                                    <button onclick="changeQuantity(${product.id}, -1)" class="w-10 h-10 rounded-xl bg-linen/15 hover:bg-linen/25 flex items-center justify-center font-bold text-lg transition-colors" aria-label="הסר אחד">−</button>
-                                </div>
-                            `
-                            }
-                        </div>
-                    </article>
-                `;
+              <article class="bg-white rounded-3xl overflow-hidden shadow-warm hover:shadow-warmHover border border-espresso/5 flex flex-col transition-all duration-300 group">
+                <div class="relative h-56 overflow-hidden bg-parchment">
+                  <img src="${product.image}" alt="${product.name}"
+                       loading="lazy"
+                       onerror="this.src='https://placehold.co/800x600/F3ECE1/3E2723?text=${encodeURIComponent(product.name)}'"
+                       class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                  ${
+                    product.tag
+                      ? `
+                    <span class="absolute top-3 right-3 bg-linen/95 backdrop-blur-sm text-espresso text-xs font-bold px-3 py-1 rounded-full shadow-sm">
+                      ${product.tag}
+                    </span>
+                  `
+                      : ""
+                  }
+                </div>
+                <div class="p-6 flex-1 flex flex-col">
+                  <div class="flex items-start justify-between gap-3 mb-2">
+                    <h3 class="font-display font-bold text-xl text-espresso leading-snug">${product.name}</h3>
+                    <span class="font-bold text-lg text-wheat shrink-0">₪${product.price}</span>
+                  </div>
+                  <p class="text-cocoa text-sm leading-relaxed mb-6 flex-1">${product.description}</p>
+                  
+                  ${
+                    qty === 0
+                      ? `
+                    <button onclick="changeQuantity(${product.id}, 1)"
+                            class="w-full inline-flex items-center justify-center gap-2 bg-parchment hover:bg-espresso text-espresso hover:text-linen font-semibold py-3 rounded-2xl transition-colors active:scale-[0.98]">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                      </svg>
+                      <span>הוסף לסל</span>
+                    </button>
+                  `
+                      : `
+                    <div class="flex items-center justify-between bg-espresso text-linen rounded-2xl p-1.5">
+                      <button onclick="changeQuantity(${product.id}, 1)" class="w-10 h-10 rounded-xl bg-linen/15 hover:bg-linen/25 flex items-center justify-center font-bold text-lg transition-colors" aria-label="הוסף אחד">+</button>
+                      <span class="font-bold text-base">${qty} בסל</span>
+                      <button onclick="changeQuantity(${product.id}, -1)" class="w-10 h-10 rounded-xl bg-linen/15 hover:bg-linen/25 flex items-center justify-center font-bold text-lg transition-colors" aria-label="הסר אחד">−</button>
+                    </div>
+                  `
+                  }
+                </div>
+              </article>
+            `;
           })
           .join("");
       }
@@ -1159,40 +1092,40 @@
 
         if (items.length === 0) {
           container.innerHTML = `
-                    <div class="text-center py-12">
-                        <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-parchment text-cocoa/60 flex items-center justify-center">
-                            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
-                            </svg>
-                        </div>
-                        <p class="font-display font-bold text-xl text-espresso mb-1">הסל שלכם עדיין ריק</p>
-                        <p class="text-sm text-cocoa">בחרו לחמים ומאפים טריים מהתפריט כדי להתחיל</p>
-                    </div>
-                `;
+            <div class="text-center py-12">
+              <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-parchment text-cocoa/60 flex items-center justify-center">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+                </svg>
+              </div>
+              <p class="font-display font-bold text-xl text-espresso mb-1">הסל שלכם עדיין ריק</p>
+              <p class="text-sm text-cocoa">בחרו לחמים ומאפים טריים מהתפריט כדי להתחיל</p>
+            </div>
+          `;
           checkoutForm.classList.add("hidden");
           footer.classList.add("hidden");
         } else {
           container.innerHTML = items
             .map(
               ({ product, qty, lineTotal }) => `
-                    <div class="flex items-center gap-3 bg-white p-3 rounded-2xl border border-espresso/5 shadow-xs">
-                        <img src="${product.image}" alt="${product.name}" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-parchment">
-                        <div class="flex-1 min-w-0">
-                            <h4 class="font-semibold text-sm text-espresso truncate">${product.name}</h4>
-                            <p class="text-xs text-wheat font-bold mt-0.5">₪${lineTotal}</p>
-                            <div class="flex items-center gap-2 mt-2">
-                                <button onclick="changeQuantity(${product.id}, 1)" class="w-7 h-7 rounded-lg bg-parchment hover:bg-espresso hover:text-white text-espresso font-bold text-sm transition-colors">+</button>
-                                <span class="text-xs font-bold w-5 text-center">${qty}</span>
-                                <button onclick="changeQuantity(${product.id}, -1)" class="w-7 h-7 rounded-lg bg-parchment hover:bg-espresso hover:text-white text-espresso font-bold text-sm transition-colors">−</button>
-                            </div>
-                        </div>
-                        <button onclick="removeItem(${product.id})" class="p-2 text-cocoa/50 hover:text-red-600 transition-colors" aria-label="הסר פריט">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                            </svg>
-                        </button>
-                    </div>
-                `,
+              <div class="flex items-center gap-3 bg-white p-3 rounded-2xl border border-espresso/5 shadow-xs">
+                <img src="${product.image}" alt="${product.name}" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-parchment">
+                <div class="flex-1 min-w-0">
+                  <h4 class="font-semibold text-sm text-espresso truncate">${product.name}</h4>
+                  <p class="text-xs text-wheat font-bold mt-0.5">₪${lineTotal}</p>
+                  <div class="flex items-center gap-2 mt-2">
+                    <button onclick="changeQuantity(${product.id}, 1)" class="w-7 h-7 rounded-lg bg-parchment hover:bg-espresso hover:text-white text-espresso font-bold text-sm transition-colors">+</button>
+                    <span class="text-xs font-bold w-5 text-center">${qty}</span>
+                    <button onclick="changeQuantity(${product.id}, -1)" class="w-7 h-7 rounded-lg bg-parchment hover:bg-espresso hover:text-white text-espresso font-bold text-sm transition-colors">−</button>
+                  </div>
+                </div>
+                <button onclick="removeItem(${product.id})" class="p-2 text-cocoa/50 hover:text-red-600 transition-colors" aria-label="הסר פריט">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                  </svg>
+                </button>
+              </div>
+            `,
             )
             .join("");
 
@@ -1254,15 +1187,22 @@
         document.body.style.overflow = "";
       }
 
-      // שליחת הזמנה מסודרת לוואטסאפ
-      async function sendOrderToWhatsApp() {
+      // שליחת הזמנה ל-Make.com (טלגרם)
+      async function submitOrder() {
+        if (isSubmitting) return; // מניעת לחיצה כפולה
+
+        const submitBtn = document.getElementById("submit-order-btn");
         const errorEl = document.getElementById("form-error");
-        const name = document.getElementById("customer-name").value.trim();
-        const phone = document.getElementById("customer-phone").value.trim();
-        const address = document
-          .getElementById("customer-address")
-          .value.trim();
-        const notes = document.getElementById("customer-notes").value.trim();
+        const successEl = document.getElementById("order-success");
+        const nameEl = document.getElementById("customer-name");
+        const phoneEl = document.getElementById("customer-phone");
+        const addressEl = document.getElementById("customer-address");
+        const notesEl = document.getElementById("customer-notes");
+
+        const name = nameEl.value.trim();
+        const phone = phoneEl.value.trim();
+        const address = addressEl.value.trim();
+        const notes = notesEl.value.trim();
 
         // אימות שדות חובה
         if (!name || !phone || (deliveryMethod === "delivery" && !address)) {
@@ -1306,9 +1246,14 @@
         }
 
         const message = lines.join("\n");
-        lastFormattedMessage = message;
 
-        // שליחת ההזמנה ברקע ל-Make.com במקום לפתוח וואטסאפ ללקוח
+        // נעילת הכפתור בזמן השליחה ל-Make
+        isSubmitting = true;
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = "שולח הזמנה...";
+        }
+
         try {
           const res = await fetch(MAKE_WEBHOOK_URL, {
             method: "POST",
@@ -1330,51 +1275,37 @@
             throw new Error("Webhook request failed");
           }
 
-          // הצגת חלון תצוגה מקדימה / אישור הזמנה
-          document.getElementById("preview-message-text").textContent = message;
-          document.getElementById("preview-modal").classList.remove("hidden");
-          document.getElementById("preview-modal").classList.add("flex");
+          // נעילת כל שדות הטופס כדי שלא ניתן יהיה לערוך אחרי השליחה
+          [nameEl, phoneEl, addressEl, notesEl].forEach((el) => {
+            if (el) el.disabled = true;
+          });
+
+          // נעילה סופית של הכפתור
+          if (submitBtn) {
+            submitBtn.textContent = "ההזמנה נשלחה ✓";
+            submitBtn.disabled = true;
+          }
+
+          // הצגת כרטיס האישור המעוצב
+          if (successEl) {
+            successEl.classList.remove("hidden");
+            successEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
         } catch (err) {
           console.error("שגיאה בשליחת ההזמנה:", err);
           errorEl.textContent =
             "אירעה שגיאה בשליחת ההזמנה. נא לנסות שוב בעוד רגע.";
           errorEl.classList.remove("hidden");
+
+          // במקרה של תקלת רשת בלבד — משחררים את הכפתור לניסיון חוזר
+          isSubmitting = false;
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "שלח הזמנה";
+          }
         }
       }
-      function openDirectWhatsApp() {
-        const text = "שלום מאפיית השלום! אשמח לשאול לגבי הזמנה / משלוח.";
-        const url = `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(text)}`;
-        window.open(url, "_blank", "noopener,noreferrer");
-      }
 
-      function closePreviewModal() {
-        document.getElementById("preview-modal").classList.add("hidden");
-        document.getElementById("preview-modal").classList.remove("flex");
-      }
-
-      function copyOrderMessage() {
-        const text =
-          lastFormattedMessage ||
-          document.getElementById("preview-message-text").textContent;
-        const textarea = document.createElement("textarea");
-        textarea.value = text;
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.select();
-        try {
-          document.execCommand("copy");
-          const btn = document.getElementById("copy-btn");
-          const original = btn.textContent;
-          btn.textContent = "הועתק בהצלחה!";
-          setTimeout(() => {
-            btn.textContent = original;
-          }, 2000);
-        } catch (err) {
-          console.error("Copy failed", err);
-        }
-        document.body.removeChild(textarea);
-      }
       loadProductsFromSheet();
     </script>
   </body>
