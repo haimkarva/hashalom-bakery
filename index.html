@@ -369,6 +369,12 @@
             <span class="text-wheat font-semibold text-sm tracking-wider"
               >התפריט שלנו</span
             >
+            <div
+              id="store-status-badge"
+              class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold mt-2 transition-colors"
+            >
+              <!-- מתעדכן אוטומטית ע"י JavaScript -->
+            </div>
             <h2
               class="font-display font-bold text-3xl sm:text-4xl text-espresso mt-2"
             >
@@ -936,10 +942,11 @@
                 price: Number(obj.price) || 0,
                 description: obj.description,
                 image: obj.image,
-                available: String(obj.available).toLowerCase() !== "false",
+                available: !["false", "אזל", "לא", "לא זמין"].includes(
+                  String(obj.available).trim().toLowerCase(),
+                ),
               };
-            })
-            .filter((p) => p.available);
+            });
 
           if (loaded.length > 0) {
             // מעדכן את המוצרים באתר ומצייר מחדש את הקטלוג
@@ -958,6 +965,64 @@
       let deliveryMethod = "delivery"; // 'delivery' | 'pickup'
       let isSubmitting = false;
 
+      //
+      function updateStoreStatus() {
+        const badge = document.getElementById("store-status-badge");
+        if (!badge) return;
+
+        // חישוב יום ושעה נוכחיים לפי שעון ישראל
+        const now = new Date();
+        const ilNow = new Date(
+          now.toLocaleString("en-US", { timeZone: "Asia/Jerusalem" }),
+        );
+        const day = ilNow.getDay(); // 0 = ראשון, 5 = שישי, 6 = שבת
+        const currentMinutes = ilNow.getHours() * 60 + ilNow.getMinutes();
+
+        let isOpen = false;
+        let statusText = "";
+
+        if (day >= 0 && day <= 4) {
+          // ימים א' – ה': 06:30 עד 19:00
+          const openMin = 6 * 60 + 30;
+          const closeMin = 19 * 60;
+          if (currentMinutes >= openMin && currentMinutes < closeMin) {
+            isOpen = true;
+            statusText = "פתוח עכשיו • נסגר ב-19:00";
+          } else if (currentMinutes < openMin) {
+            statusText = "סגור כרגע • נפתח היום ב-06:30";
+          } else {
+            statusText =
+              day === 4
+                ? "סגור כרגע • נפתח מחר ב-06:00"
+                : "סגור כרגע • נפתח מחר ב-06:30";
+          }
+        } else if (day === 5) {
+          // יום שישי: 06:00 עד 14:30
+          const openMin = 6 * 60;
+          const closeMin = 14 * 60 + 30;
+          if (currentMinutes >= openMin && currentMinutes < closeMin) {
+            isOpen = true;
+            statusText = "פתוח עכשיו • נסגר ב-14:30";
+          } else if (currentMinutes < openMin) {
+            statusText = "סגור כרגע • נפתח היום ב-06:00";
+          } else {
+            statusText = "סגור לשבת • נפתח ביום ראשון ב-06:30";
+          }
+        } else {
+          // שבת
+          statusText = "סגור בשבת • נפתח מחר ב-06:30";
+        }
+
+        if (isOpen) {
+          badge.className =
+            "inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold mt-2 bg-emerald-50 text-emerald-800 border border-emerald-200";
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>${statusText}</span>`;
+        } else {
+          badge.className =
+            "inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold mt-2 bg-rose-50 text-rose-800 border border-rose-200";
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>${statusText}</span>`;
+        }
+      }
       // אתחול הדף
       document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("year").textContent = new Date().getFullYear();
@@ -965,6 +1030,8 @@
         renderProducts();
         updateDeliveryButtons();
         updateCartUI();
+        updateStoreStatus();
+        setInterval(updateStoreStatus, 60000); // רענון אוטומטי כל דקה
       });
 
       // רינדור כפתורי הקטגוריות
@@ -1001,53 +1068,74 @@
 
         grid.innerHTML = filtered
           .map((product) => {
-            const qty = cart[product.id] || 0;
+            const isAvailable = product.available !== false;
+            const qty = isAvailable ? cart[product.id] || 0 : 0;
+
             return `
-              <article class="bg-white rounded-3xl overflow-hidden shadow-warm hover:shadow-warmHover border border-espresso/5 flex flex-col transition-all duration-300 group">
-                <div class="relative h-56 overflow-hidden bg-parchment">
-                  <img src="${product.image}" alt="${product.name}"
-                       loading="lazy"
-                       onerror="this.src='https://placehold.co/800x600/F3ECE1/3E2723?text=${encodeURIComponent(product.name)}'"
-                       class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                  ${
-                    product.tag
-                      ? `
-                    <span class="absolute top-3 right-3 bg-linen/95 backdrop-blur-sm text-espresso text-xs font-bold px-3 py-1 rounded-full shadow-sm">
-                      ${product.tag}
-                    </span>
-                  `
-                      : ""
-                  }
-                </div>
-                <div class="p-6 flex-1 flex flex-col">
-                  <div class="flex items-start justify-between gap-3 mb-2">
-                    <h3 class="font-display font-bold text-xl text-espresso leading-snug">${product.name}</h3>
-                    <span class="font-bold text-lg text-wheat shrink-0">₪${product.price}</span>
-                  </div>
-                  <p class="text-cocoa text-sm leading-relaxed mb-6 flex-1">${product.description}</p>
-                  
-                  ${
-                    qty === 0
-                      ? `
-                    <button onclick="changeQuantity(${product.id}, 1)"
-                            class="w-full inline-flex items-center justify-center gap-2 bg-parchment hover:bg-espresso text-espresso hover:text-linen font-semibold py-3 rounded-2xl transition-colors active:scale-[0.98]">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                      </svg>
-                      <span>הוסף לסל</span>
-                    </button>
-                  `
-                      : `
-                    <div class="flex items-center justify-between bg-espresso text-linen rounded-2xl p-1.5">
-                      <button onclick="changeQuantity(${product.id}, 1)" class="w-10 h-10 rounded-xl bg-linen/15 hover:bg-linen/25 flex items-center justify-center font-bold text-lg transition-colors" aria-label="הוסף אחד">+</button>
-                      <span class="font-bold text-base">${qty} בסל</span>
-                      <button onclick="changeQuantity(${product.id}, -1)" class="w-10 h-10 rounded-xl bg-linen/15 hover:bg-linen/25 flex items-center justify-center font-bold text-lg transition-colors" aria-label="הסר אחד">−</button>
-                    </div>
-                  `
-                  }
-                </div>
-              </article>
-            `;
+      <article class="bg-white rounded-3xl overflow-hidden shadow-warm border border-espresso/5 flex flex-col transition-all duration-300 group ${
+        isAvailable ? "hover:shadow-warmHover" : "opacity-75"
+      }">
+        <div class="relative h-56 overflow-hidden bg-parchment">
+          <img src="${product.image}" alt="${product.name}"
+               loading="lazy"
+               onerror="this.src='https://placehold.co/800x600/F3ECE1/3E2723?text=${encodeURIComponent(product.name)}'"
+               class="w-full h-full object-cover transition-transform duration-500 ${
+                 isAvailable ? "group-hover:scale-105" : "grayscale opacity-70"
+               }">
+          ${
+            !isAvailable
+              ? `
+            <span class="absolute top-3 right-3 bg-rose-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-sm">
+              אזל להיום
+            </span>
+          `
+              : product.tag
+                ? `
+            <span class="absolute top-3 right-3 bg-linen/95 backdrop-blur-sm text-espresso text-xs font-bold px-3 py-1 rounded-full shadow-sm">
+              ${product.tag}
+            </span>
+          `
+                : ""
+          }
+        </div>
+        <div class="p-6 flex-1 flex flex-col">
+          <div class="flex items-start justify-between gap-3 mb-2">
+            <h3 class="font-display font-bold text-xl text-espresso leading-snug">${product.name}</h3>
+            <span class="font-bold text-lg shrink-0 ${
+              isAvailable ? "text-wheat" : "text-cocoa/50 line-through"
+            }">₪${product.price}</span>
+          </div>
+          <p class="text-cocoa text-sm leading-relaxed mb-6 flex-1">${product.description}</p>
+          
+          ${
+            !isAvailable
+              ? `
+            <button disabled
+                    class="w-full inline-flex items-center justify-center bg-parchment/70 text-cocoa/60 font-semibold py-3 rounded-2xl cursor-not-allowed">
+              <span>אזל מהמלאי להיום</span>
+            </button>
+          `
+              : qty === 0
+                ? `
+            <button onclick="changeQuantity(${product.id}, 1)"
+                    class="w-full inline-flex items-center justify-center gap-2 bg-parchment hover:bg-espresso text-espresso hover:text-linen font-semibold py-3 rounded-2xl transition-colors active:scale-[0.98]">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+              </svg>
+              <span>הוסף לסל</span>
+            </button>
+          `
+                : `
+            <div class="flex items-center justify-between bg-espresso text-linen rounded-2xl p-1.5">
+              <button onclick="changeQuantity(${product.id}, 1)" class="w-10 h-10 rounded-xl bg-linen/15 hover:bg-linen/25 flex items-center justify-center font-bold text-lg transition-colors" aria-label="הוסף אחד">+</button>
+              <span class="font-bold text-base">${qty} בסל</span>
+              <button onclick="changeQuantity(${product.id}, -1)" class="w-10 h-10 rounded-xl bg-linen/15 hover:bg-linen/25 flex items-center justify-center font-bold text-lg transition-colors" aria-label="הסר אחד">−</button>
+            </div>
+          `
+          }
+        </div>
+      </article>
+    `;
           })
           .join("");
       }
