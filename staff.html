@@ -138,6 +138,8 @@
       let isFirstLoad = true;
       let soundEnabled = false;
       let audioCtx = null;
+      let pollTimer = null;
+      let isLoading = false;
 
       const STATUSES = ["חדש", "בהכנה", "מוכן לאיסוף", "נמסר"];
 
@@ -198,20 +200,50 @@
         renderOrders();
       }
 
-      async function loadData(manual = false) {
+      function scheduleNextPoll(delayMs = 20000) {
+        clearTimeout(pollTimer);
+        pollTimer = setTimeout(() => loadData(false), delayMs);
+      }
+
+      function loadData(manual = false) {
         if (!SCRIPT_URL || SCRIPT_URL.includes("PASTE_YOUR_WEB_APP_URL")) {
           document.getElementById("configWarning").classList.remove("hidden");
           document.getElementById("lastUpdate").textContent = "ממתין ל-URL";
           return;
         }
 
-        try {
-          const res = await fetch(SCRIPT_URL + "?t=" + Date.now());
-          const data = await res.json();
+        if (isLoading && !manual) return;
+        isLoading = true;
+
+        const cbName =
+          "__gasCb_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
+        const script = document.createElement("script");
+        let settled = false;
+
+        const timeout = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          isLoading = false;
+          document.getElementById("lastUpdate").textContent = "שגיאה: Timeout";
+          scheduleNextPoll(30000);
+        }, 12000);
+
+        function cleanup() {
+          clearTimeout(timeout);
+          delete window[cbName];
+          script.remove();
+        }
+
+        window[cbName] = (data) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          isLoading = false;
+
           allOrders = (data.orders || []).reverse();
           allProducts = data.products || [];
 
-          // בדיקה אם הגיעה הזמנה חדשה להשמעת צליל
           let hasNewOrder = false;
           allOrders.forEach((o) => {
             const id = String(o.orderNumber);
@@ -232,10 +264,22 @@
 
           renderOrders();
           renderProducts();
-        } catch (err) {
-          document.getElementById("lastUpdate").textContent = "שגיאה בטעינה";
-          console.error(err);
-        }
+          scheduleNextPoll(20000);
+        };
+
+        script.onerror = () => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          isLoading = false;
+          document.getElementById("lastUpdate").textContent =
+            "שגיאה בטעינה (JSONP)";
+          scheduleNextPoll(30000);
+        };
+
+        const sep = SCRIPT_URL.includes("?") ? "&" : "?";
+        script.src = `${SCRIPT_URL}${sep}callback=${encodeURIComponent(cbName)}&t=${Date.now()}`;
+        document.body.appendChild(script);
       }
 
       function renderOrders() {
@@ -304,7 +348,16 @@
 
         container.innerHTML = allProducts
           .map((p) => {
-            const isAvailable = String(p.available).toLowerCase() !== "false";
+            const rawAvail = String(p.available ?? "")
+              .trim()
+              .toLowerCase();
+            const isAvailable = ![
+              "false",
+              "0",
+              "no",
+              "אזל",
+              "אזל להיום",
+            ].includes(rawAvail);
             return `
           <div class="bg-white rounded-2xl p-4 shadow-sm border ${isAvailable ? "border-stone-200" : "border-red-300 bg-red-50"} flex items-center justify-between gap-3">
             <div>
@@ -367,8 +420,7 @@
         }
       }
 
-      loadData();
-      setInterval(loadData, 20000);
+      loadData(true);
     </script>
   </body>
 </html>
