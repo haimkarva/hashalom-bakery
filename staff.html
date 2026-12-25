@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>לוח ניהול למאפייה</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+    </style>
+  </head>
+  <body class="bg-stone-100 text-stone-900 min-h-screen pb-12">
+    <!-- סרגל עליון -->
+    <header class="bg-stone-900 text-white sticky top-0 z-20 shadow-md">
+      <div
+        class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+      >
+        <div class="flex items-center gap-3">
+          <h1 class="text-xl font-bold">לוח ניהול למאפייה</h1>
+          <span id="lastUpdate" class="text-xs text-stone-400">טוען...</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            id="soundBtn"
+            onclick="toggleSound()"
+            class="bg-stone-700 hover:bg-stone-600 px-3 py-2 rounded-lg text-sm font-medium transition"
+          >
+            🔇 הפעל צליל
+          </button>
+          <button
+            onclick="loadData(true)"
+            class="bg-amber-600 hover:bg-amber-500 px-3 py-2 rounded-lg text-sm font-medium transition"
+          >
+            🔄 רענן עכשיו
+          </button>
+        </div>
+      </div>
+
+      <!-- טאבים ראשיים -->
+      <div class="max-w-5xl mx-auto px-4 flex border-t border-stone-800">
+        <button
+          id="tabOrders"
+          onclick="switchTab('orders')"
+          class="flex-1 py-3 text-center font-bold border-b-4 border-amber-500 text-amber-400 text-lg"
+        >
+          הזמנות
+        </button>
+        <button
+          id="tabProducts"
+          onclick="switchTab('products')"
+          class="flex-1 py-3 text-center font-bold border-b-4 border-transparent text-stone-400 hover:text-white text-lg"
+        >
+          מלאי ותפריט
+        </button>
+      </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 mt-5">
+      <!-- אזהרת URL חסר -->
+      <div
+        id="configWarning"
+        class="hidden bg-red-100 border border-red-400 text-red-800 px-4 py-3 rounded-xl mb-4 font-medium"
+      >
+        שים לב: עוד לא הדבקת את ה-Web App URL במשתנה SCRIPT_URL בראש הקובץ.
+      </div>
+
+      <!-- אזור הזמנות -->
+      <section id="ordersSection">
+        <!-- סינון סטטוס -->
+        <div class="flex flex-wrap gap-2 mb-5">
+          <button
+            onclick="setFilter('חדש')"
+            data-filter="חדש"
+            class="filter-btn bg-stone-900 text-white px-4 py-2.5 rounded-xl font-bold text-base shadow-sm"
+          >
+            חדש
+          </button>
+          <button
+            onclick="setFilter('בהכנה')"
+            data-filter="בהכנה"
+            class="filter-btn bg-white text-stone-700 px-4 py-2.5 rounded-xl font-bold text-base shadow-sm border"
+          >
+            בהכנה
+          </button>
+          <button
+            onclick="setFilter('מוכן לאיסוף')"
+            data-filter="מוכן לאיסוף"
+            class="filter-btn bg-white text-stone-700 px-4 py-2.5 rounded-xl font-bold text-base shadow-sm border"
+          >
+            מוכן לאיסוף
+          </button>
+          <button
+            onclick="setFilter('נמסר')"
+            data-filter="נמסר"
+            class="filter-btn bg-white text-stone-700 px-4 py-2.5 rounded-xl font-bold text-base shadow-sm border"
+          >
+            נמסר
+          </button>
+          <button
+            onclick="setFilter('הכל')"
+            data-filter="הכל"
+            class="filter-btn bg-white text-stone-700 px-4 py-2.5 rounded-xl font-bold text-base shadow-sm border"
+          >
+            הכל
+          </button>
+        </div>
+
+        <div
+          id="ordersList"
+          class="grid grid-cols-1 md:grid-cols-2 gap-4"
+        ></div>
+      </section>
+
+      <!-- אזור מלאי -->
+      <section id="productsSection" class="hidden">
+        <div
+          id="productsList"
+          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+        ></div>
+      </section>
+    </main>
+
+    <script>
+      // ====== הדבק כאן את ה-URL מ-Google Apps Script ======
+      const SCRIPT_URL =
+        "https://script.google.com/macros/s/AKfycbyHhHpwidQsOhh1BoweJvkYUoiJncyT27m3FPyN25L_wJZWCzOtwkAIfRiaabsEkVCw/exec";
+      // =====================================================
+
+      let allOrders = [];
+      let allProducts = [];
+      let currentFilter = "חדש";
+      let knownOrderNumbers = new Set();
+      let isFirstLoad = true;
+      let soundEnabled = false;
+      let audioCtx = null;
+
+      const STATUSES = ["חדש", "בהכנה", "מוכן לאיסוף", "נמסר"];
+
+      function toggleSound() {
+        soundEnabled = !soundEnabled;
+        const btn = document.getElementById("soundBtn");
+        if (soundEnabled) {
+          if (!audioCtx)
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          btn.textContent = "🔔 צליל פעיל";
+          btn.classList.replace("bg-stone-700", "bg-emerald-700");
+          playBeep();
+        } else {
+          btn.textContent = "🔇 הפעל צליל";
+          btn.classList.replace("bg-emerald-700", "bg-stone-700");
+        }
+      }
+
+      function playBeep() {
+        if (!soundEnabled || !audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.25);
+      }
+
+      function switchTab(tab) {
+        const isOrders = tab === "orders";
+        document
+          .getElementById("ordersSection")
+          .classList.toggle("hidden", !isOrders);
+        document
+          .getElementById("productsSection")
+          .classList.toggle("hidden", isOrders);
+
+        document.getElementById("tabOrders").className = isOrders
+          ? "flex-1 py-3 text-center font-bold border-b-4 border-amber-500 text-amber-400 text-lg"
+          : "flex-1 py-3 text-center font-bold border-b-4 border-transparent text-stone-400 hover:text-white text-lg";
+
+        document.getElementById("tabProducts").className = !isOrders
+          ? "flex-1 py-3 text-center font-bold border-b-4 border-amber-500 text-amber-400 text-lg"
+          : "flex-1 py-3 text-center font-bold border-b-4 border-transparent text-stone-400 hover:text-white text-lg";
+      }
+
+      function setFilter(filter) {
+        currentFilter = filter;
+        document.querySelectorAll(".filter-btn").forEach((btn) => {
+          const active = btn.dataset.filter === filter;
+          btn.className = active
+            ? "filter-btn bg-stone-900 text-white px-4 py-2.5 rounded-xl font-bold text-base shadow-sm"
+            : "filter-btn bg-white text-stone-700 px-4 py-2.5 rounded-xl font-bold text-base shadow-sm border";
+        });
+        renderOrders();
+      }
+
+      async function loadData(manual = false) {
+        if (!SCRIPT_URL || SCRIPT_URL.includes("PASTE_YOUR_WEB_APP_URL")) {
+          document.getElementById("configWarning").classList.remove("hidden");
+          document.getElementById("lastUpdate").textContent = "ממתין ל-URL";
+          return;
+        }
+
+        try {
+          const res = await fetch(SCRIPT_URL + "?t=" + Date.now());
+          const data = await res.json();
+          allOrders = (data.orders || []).reverse();
+          allProducts = data.products || [];
+
+          // בדיקה אם הגיעה הזמנה חדשה להשמעת צליל
+          let hasNewOrder = false;
+          allOrders.forEach((o) => {
+            const id = String(o.orderNumber);
+            if (!knownOrderNumbers.has(id)) {
+              knownOrderNumbers.add(id);
+              if (!isFirstLoad && o.status === "חדש") hasNewOrder = true;
+            }
+          });
+          if (hasNewOrder) playBeep();
+          isFirstLoad = false;
+
+          const now = new Date().toLocaleTimeString("he-IL", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          });
+          document.getElementById("lastUpdate").textContent = "עודכן ב-" + now;
+
+          renderOrders();
+          renderProducts();
+        } catch (err) {
+          document.getElementById("lastUpdate").textContent = "שגיאה בטעינה";
+          console.error(err);
+        }
+      }
+
+      function renderOrders() {
+        const container = document.getElementById("ordersList");
+        const filtered =
+          currentFilter === "הכל"
+            ? allOrders
+            : allOrders.filter((o) => o.status === currentFilter);
+
+        if (filtered.length === 0) {
+          container.innerHTML = `<div class="col-span-full text-center py-12 text-stone-500 text-lg bg-white rounded-2xl border">אין הזמנות בסטטוס "${currentFilter}" כרגע.</div>`;
+          return;
+        }
+
+        container.innerHTML = filtered
+          .map(
+            (o) => `
+        <div class="bg-white rounded-2xl shadow-sm border border-stone-200 p-4 flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div>
+                <span class="text-lg font-black text-stone-900">#${o.orderNumber || ""}</span>
+                <span class="text-stone-600 font-bold mr-2">${o.customerName || "לקוח"}</span>
+              </div>
+              <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">${o.status || "חדש"}</span>
+            </div>
+
+            <div class="text-sm text-stone-500 mb-3">
+              ${o.orderTime ? `🕒 ${o.orderTime}` : ""} ${o.deliveryMethod ? `· ${o.deliveryMethod}` : ""}
+            </div>
+
+            <div class="bg-stone-50 rounded-xl p-3 text-base whitespace-pre-line font-medium text-stone-800 border border-stone-100 mb-2">${o.itemsSummary || ""}</div>
+
+            ${o.notes ? `<div class="bg-yellow-50 border border-yellow-200 text-yellow-900 rounded-xl p-2.5 text-sm font-bold mb-2">📝 הערה: ${o.notes}</div>` : ""}
+
+            <div class="flex items-center justify-between text-base font-bold mt-2">
+              <span>סה"כ: ${o.total || ""} ₪</span>
+              ${o.whatsappUrl ? `<a href="${o.whatsappUrl}" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-1.5 rounded-xl text-sm font-bold">וואטסאפ ללקוח</a>` : ""}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-stone-100">
+            ${STATUSES.map(
+              (st) => `
+              <button
+                onclick="updateStatus('${o.orderNumber}', '${st}')"
+                class="py-2.5 px-2 rounded-xl text-sm font-bold transition ${o.status === st ? "bg-stone-900 text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}"
+              >
+                ${st}
+              </button>
+            `,
+            ).join("")}
+          </div>
+        </div>
+      `,
+          )
+          .join("");
+      }
+
+      function renderProducts() {
+        const container = document.getElementById("productsList");
+        if (allProducts.length === 0) {
+          container.innerHTML = `<div class="col-span-full text-center py-10 text-stone-500 bg-white rounded-2xl border">לא נמצאו מוצרים בלשונית Products.</div>`;
+          return;
+        }
+
+        container.innerHTML = allProducts
+          .map((p) => {
+            const isAvailable = String(p.available).toLowerCase() !== "false";
+            return `
+          <div class="bg-white rounded-2xl p-4 shadow-sm border ${isAvailable ? "border-stone-200" : "border-red-300 bg-red-50"} flex items-center justify-between gap-3">
+            <div>
+              <div class="font-bold text-base ${isAvailable ? "text-stone-900" : "text-red-800 line-through"}">${p.name || ""}</div>
+              <div class="text-sm text-stone-500">${p.price ? p.price + " ₪" : ""} ${p.category ? "· " + p.category : ""}</div>
+            </div>
+            <button
+              onclick="toggleAvailability('${p.id}', ${!isAvailable})"
+              class="px-4 py-3 rounded-xl font-bold text-sm min-w-[100px] transition ${isAvailable ? "bg-emerald-600 text-white hover:bg-emerald-500" : "bg-red-600 text-white hover:bg-red-500"}"
+            >
+              ${isAvailable ? "זמין" : "אזל להיום"}
+            </button>
+          </div>
+        `;
+          })
+          .join("");
+      }
+
+      async function updateStatus(orderNumber, newStatus) {
+        const order = allOrders.find(
+          (o) => String(o.orderNumber) === String(orderNumber),
+        );
+        if (order) order.status = newStatus;
+        renderOrders();
+
+        try {
+          await fetch(SCRIPT_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              action: "updateOrderStatus",
+              orderNumber,
+              status: newStatus,
+            }),
+          });
+        } catch (err) {
+          console.error("שגיאה בעדכון סטטוס:", err);
+        }
+      }
+
+      async function toggleAvailability(id, nextAvailable) {
+        const product = allProducts.find((p) => String(p.id) === String(id));
+        if (product) product.available = nextAvailable;
+        renderProducts();
+
+        try {
+          await fetch(SCRIPT_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              action: "toggleProductAvailability",
+              id,
+              available: nextAvailable,
+            }),
+          });
+        } catch (err) {
+          console.error("שגיאה בעדכון זמינות:", err);
+        }
+      }
+
+      loadData();
+      setInterval(loadData, 20000);
+    </script>
+  </body>
+</html>
