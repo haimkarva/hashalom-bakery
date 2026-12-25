@@ -1479,6 +1479,8 @@
               `• ${qty} × ${product.name} — ₪${lineTotal}`,
           )
           .join("\n");
+        const itemsJsonStr = JSON.stringify(orderItems);
+        const itemsBase64 = btoa(unescape(encodeURIComponent(itemsJsonStr)));
 
         const lines = [
           `שלום ${BAKERY_NAME}! אשמח לבצע הזמנה חדשה:`,
@@ -1547,7 +1549,8 @@
               address,
               notes,
               items: orderItems, // <-- זה מה שנוסף עבור האימות ב-Apps Script
-              itemsJson: JSON.stringify(orderItems),
+              itemsJson: itemsJsonStr,
+              itemsBase64,
               subtotal,
               deliveryFee,
               total,
