@@ -1469,7 +1469,10 @@
         });
 
         const { items, subtotal, deliveryFee, total } = getCartTotals();
-
+        const orderItems = items.map(({ product, qty }) => ({
+          id: product.id,
+          qty,
+        }));
         const itemsList = items
           .map(
             ({ product, qty, lineTotal }) =>
@@ -1540,10 +1543,10 @@
               orderTime,
               customerName: name,
               customerPhone: phone,
-              customerPhone972: phone972,
               deliveryMethod,
               address,
               notes,
+              items: orderItems, // <-- זה מה שנוסף עבור האימות ב-Apps Script
               subtotal,
               deliveryFee,
               total,
