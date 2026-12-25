@@ -697,23 +697,22 @@
           ></p>
         </div>
 
-        <!-- מסך אישור הזמנה מלא (מופיע במקום הטופס והפריטים לאחר שליחה מוצלחת) -->
+        <!-- מסך אישור הזמנה וקבלה (מופיע רק לאחר אימות הצלחה מול Make ו-Sheets) -->
         <div
           id="order-success"
-          class="hidden flex-col items-center justify-center text-center py-12 px-4 space-y-5 animate-fade-in"
+          class="hidden flex-col py-6 px-2 space-y-5 animate-fade-in"
         >
-          <div
-            class="w-20 h-20 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-4xl shadow-sm"
-          >
-            ✓
-          </div>
-          <div>
-            <h4 class="font-display font-bold text-2xl text-espresso">
-              ההזמנה התקבלה בהצלחה!
-            </h4>
-            <!-- זה מה שנוסף: תיבת מספר ההזמנה -->
+          <div class="text-center space-y-2">
             <div
-              class="mt-3 inline-flex items-center gap-2 bg-parchment border border-espresso/10 px-4 py-2 rounded-xl"
+              class="w-16 h-16 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-3xl shadow-sm"
+            >
+              ✓
+            </div>
+            <h4 class="font-display font-bold text-2xl text-espresso">
+              ההזמנה התקבלה ואושרה!
+            </h4>
+            <div
+              class="inline-flex items-center gap-2 bg-parchment border border-espresso/10 px-4 py-1.5 rounded-xl"
             >
               <span class="text-xs text-cocoa">מספר הזמנה:</span>
               <span
@@ -722,16 +721,32 @@
                 class="font-mono font-bold text-sm text-espresso tracking-wide"
               ></span>
             </div>
-            <p class="text-sm text-cocoa mt-3 leading-relaxed max-w-xs mx-auto">
-              פרטי ההזמנה נשלחו למאפייה ונחזור אליך בהקדם לאישור סופי.
-            </p>
           </div>
-          <button
-            onclick="resetOrderAndClose()"
-            class="mt-4 w-full bg-espresso hover:bg-terracotta text-linen font-semibold py-4 rounded-2xl shadow-warm transition-colors active:scale-[0.98]"
+
+          <!-- תיבת הקבלה המלאה -->
+          <div
+            id="order-receipt"
+            class="rounded-2xl border border-espresso/10 bg-white p-4 text-right text-sm text-espresso shadow-warm space-y-3"
           >
-            סגור וחזור לתפריט
-          </button>
+            <!-- מתמלא דינמית ע"י renderReceipt() -->
+          </div>
+
+          <div class="flex gap-2">
+            <button
+              type="button"
+              onclick="window.print()"
+              class="flex-1 border border-espresso/15 bg-white hover:bg-parchment text-espresso font-semibold py-3.5 rounded-2xl transition-colors"
+            >
+              הדפס קבלה
+            </button>
+            <button
+              type="button"
+              onclick="resetOrderAndClose()"
+              class="flex-1 bg-espresso hover:bg-terracotta text-linen font-semibold py-3.5 rounded-2xl shadow-warm transition-colors active:scale-[0.98]"
+            >
+              סגור וחזור לתפריט
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1060,6 +1075,70 @@
         } catch (err) {
           console.warn("משתמש בנתוני הגיבוי המקומיים:", err);
         }
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function renderReceipt(r) {
+        const receiptEl = document.getElementById("order-receipt");
+        if (!receiptEl) return;
+
+        const rowsHtml = r.items
+          .map(
+            ({ product, qty, lineTotal }) => `
+              <div class="flex justify-between gap-3 py-1.5 border-b border-espresso/5">
+                <span class="text-espresso">${qty} × ${escapeHtml(product.name)}</span>
+                <span class="font-semibold tabular-nums">₪${lineTotal}</span>
+              </div>`,
+          )
+          .join("");
+
+        const deliveryLabel =
+          r.deliveryMethod === "delivery"
+            ? "משלוח עד הבית"
+            : "איסוף עצמי מהמאפייה";
+
+        receiptEl.innerHTML = `
+          <div class="flex items-center justify-between text-xs text-cocoa border-b border-espresso/10 pb-2">
+            <span>${escapeHtml(r.orderDate)} · ${escapeHtml(r.orderTime)}</span>
+            <span class="font-semibold text-wheat">${deliveryLabel}</span>
+          </div>
+          <div class="space-y-1 text-xs text-cocoa">
+            <p><span class="font-semibold text-espresso">לקוח:</span> ${escapeHtml(r.customerName)} (${escapeHtml(r.customerPhone)})</p>
+            ${
+              r.deliveryMethod === "delivery" && r.address
+                ? `<p><span class="font-semibold text-espresso">כתובת:</span> ${escapeHtml(r.address)}</p>`
+                : ""
+            }
+            ${
+              r.notes
+                ? `<p><span class="font-semibold text-espresso">הערות:</span> ${escapeHtml(r.notes)}</p>`
+                : ""
+            }
+          </div>
+          <div class="pt-1">${rowsHtml}</div>
+          <div class="space-y-1 pt-2 text-xs">
+            <div class="flex justify-between text-cocoa">
+              <span>מאפים</span>
+              <span class="tabular-nums">₪${r.subtotal}</span>
+            </div>
+            <div class="flex justify-between text-cocoa">
+              <span>משלוח</span>
+              <span class="tabular-nums">${r.deliveryFee === 0 ? "חינם" : `₪${r.deliveryFee}`}</span>
+            </div>
+            <div class="flex justify-between text-base font-bold text-espresso pt-2 border-t border-espresso/10">
+              <span>סה״כ</span>
+              <span class="tabular-nums">₪${r.total}</span>
+            </div>
+          </div>
+        `;
       }
 
       // עזרי ניקוי ובניית קישור וואטסאפ ל-Webhook
@@ -1430,7 +1509,7 @@
         document.body.style.overflow = "";
       }
 
-      // שליחת הזמנה ל-Make.com (טלגרם)
+      // שליחת הזמנה ל-Make.com ואימות מול Google Sheets לפני הצגת קבלה
       async function submitOrder() {
         if (isSubmitting) return;
 
@@ -1532,7 +1611,7 @@
         isSubmitting = true;
         if (submitBtn) {
           submitBtn.disabled = true;
-          submitBtn.textContent = "שולח הזמנה...";
+          submitBtn.textContent = "מאמת הזמנה...";
         }
 
         try {
@@ -1548,7 +1627,7 @@
               deliveryMethod,
               address,
               notes,
-              items: orderItems, // <-- זה מה שנוסף עבור האימות ב-Apps Script
+              items: orderItems,
               itemsJson: itemsJsonStr,
               itemsBase64,
               subtotal,
@@ -1560,9 +1639,29 @@
             }),
           });
 
-          if (!res.ok) {
-            throw new Error("Webhook request failed");
+          let result = null;
+          try {
+            result = await res.json();
+          } catch (_) {
+            result = null;
           }
+
+          if (!res.ok || !result || result.success !== true) {
+            throw new Error(
+              (result && result.error) || "ההזמנה לא אומתה מול המערכת.",
+            );
+          }
+
+          const finalOrderNumber = result.orderNumber || orderNumber;
+          const finalSubtotal = Number.isFinite(Number(result.subtotal))
+            ? Number(result.subtotal)
+            : subtotal;
+          const finalDeliveryFee = Number.isFinite(Number(result.deliveryFee))
+            ? Number(result.deliveryFee)
+            : deliveryFee;
+          const finalTotal = Number.isFinite(Number(result.total))
+            ? Number(result.total)
+            : total;
 
           [nameEl, phoneEl, addressEl, notesEl].forEach((el) => {
             if (el) el.disabled = true;
@@ -1578,8 +1677,23 @@
 
           const orderNumberEl = document.getElementById("order-number-display");
           if (orderNumberEl) {
-            orderNumberEl.textContent = orderNumber;
+            orderNumberEl.textContent = finalOrderNumber;
           }
+
+          renderReceipt({
+            orderNumber: finalOrderNumber,
+            orderDate,
+            orderTime,
+            customerName: name,
+            customerPhone: phone,
+            deliveryMethod,
+            address,
+            notes,
+            items,
+            subtotal: finalSubtotal,
+            deliveryFee: finalDeliveryFee,
+            total: finalTotal,
+          });
 
           if (successEl) {
             successEl.classList.remove("hidden");
@@ -1588,7 +1702,9 @@
         } catch (err) {
           console.error("שגיאה בשליחת ההזמנה:", err);
           errorEl.textContent =
-            "אירעה שגיאה בשליחת ההזמנה. נא לנסות שוב בעוד רגע.";
+            err && err.message && err.message !== "Failed to fetch"
+              ? `לא ניתן להשלים את ההזמנה: ${err.message}`
+              : "אירעה שגיאה בשליחת ההזמנה. נא לנסות שוב בעוד רגע.";
           errorEl.classList.remove("hidden");
 
           isSubmitting = false;
@@ -1628,6 +1744,10 @@
         if (successEl) {
           successEl.classList.add("hidden");
           successEl.classList.remove("flex");
+        }
+        const receiptEl = document.getElementById("order-receipt");
+        if (receiptEl) {
+          receiptEl.innerHTML = "";
         }
         document
           .getElementById("cart-items-container")
