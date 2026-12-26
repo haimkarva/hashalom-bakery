@@ -143,6 +143,34 @@
 
       const STATUSES = ["חדש", "בהכנה", "מוכן לאיסוף", "נמסר"];
 
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function formatDeliveryMethod(method) {
+        const key = String(method || "")
+          .trim()
+          .toLowerCase();
+        if (key === "delivery") return "משלוח עד הבית";
+        if (key === "pickup") return "איסוף עצמי";
+        return String(method || "").trim();
+      }
+
+      function formatOrderDate(rawDate) {
+        const str = String(rawDate || "").trim();
+        if (!str) return "";
+        const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (isoMatch) {
+          return `${isoMatch[3]}.${isoMatch[2]}.${isoMatch[1]}`;
+        }
+        return str;
+      }
+
       function toggleSound() {
         soundEnabled = !soundEnabled;
         const btn = document.getElementById("soundBtn");
@@ -290,34 +318,50 @@
             : allOrders.filter((o) => o.status === currentFilter);
 
         if (filtered.length === 0) {
-          container.innerHTML = `<div class="col-span-full text-center py-12 text-stone-500 text-lg bg-white rounded-2xl border">אין הזמנות בסטטוס "${currentFilter}" כרגע.</div>`;
+          container.innerHTML = `<div class="col-span-full text-center py-12 text-stone-500 text-lg bg-white rounded-2xl border">אין הזמנות בסטטוס "${escapeHtml(currentFilter)}" כרגע.</div>`;
           return;
         }
 
         container.innerHTML = filtered
-          .map(
-            (o) => `
+          .map((o) => {
+            const dateText = formatOrderDate(o.orderDate);
+            const timeText = String(o.orderTime || "").trim();
+            const deliveryText = formatDeliveryMethod(o.deliveryMethod);
+            const metaParts = [
+              dateText || timeText
+                ? `🕒 ${[dateText, timeText].filter(Boolean).join(" · ")}`
+                : "",
+              deliveryText,
+            ].filter(Boolean);
+
+            const orderNumEncoded = encodeURIComponent(
+              String(o.orderNumber ?? ""),
+            );
+            const phoneText = String(o.customerPhone || "").trim();
+
+            return `
         <div class="bg-white rounded-2xl shadow-sm border border-stone-200 p-4 flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-start justify-between gap-2 mb-2">
               <div>
-                <span class="text-lg font-black text-stone-900">#${o.orderNumber || ""}</span>
-                <span class="text-stone-600 font-bold mr-2">${o.customerName || "לקוח"}</span>
+                <span class="text-lg font-black text-stone-900">#${escapeHtml(o.orderNumber || "")}</span>
+                <span class="text-stone-600 font-bold mr-2">${escapeHtml(o.customerName || "לקוח")}</span>
               </div>
-              <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">${o.status || "חדש"}</span>
+              <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">${escapeHtml(o.status || "חדש")}</span>
             </div>
 
-            <div class="text-sm text-stone-500 mb-3">
-              ${o.orderTime ? `🕒 ${o.orderTime}` : ""} ${o.deliveryMethod ? `· ${o.deliveryMethod}` : ""}
+            <div class="text-sm text-stone-500 mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>${escapeHtml(metaParts.join(" · "))}</span>
+              ${phoneText ? `<span dir="ltr" class="font-medium text-stone-600">· ${escapeHtml(phoneText)}</span>` : ""}
             </div>
 
-            <div class="bg-stone-50 rounded-xl p-3 text-base whitespace-pre-line font-medium text-stone-800 border border-stone-100 mb-2">${o.itemsSummary || ""}</div>
+            <div class="bg-stone-50 rounded-xl p-3 text-base whitespace-pre-line font-medium text-stone-800 border border-stone-100 mb-2">${escapeHtml(o.itemsSummary || "")}</div>
 
-            ${o.notes ? `<div class="bg-yellow-50 border border-yellow-200 text-yellow-900 rounded-xl p-2.5 text-sm font-bold mb-2">📝 הערה: ${o.notes}</div>` : ""}
+            ${o.notes ? `<div class="bg-yellow-50 border border-yellow-200 text-yellow-900 rounded-xl p-2.5 text-sm font-bold mb-2">📝 הערה: ${escapeHtml(o.notes)}</div>` : ""}
 
             <div class="flex items-center justify-between text-base font-bold mt-2">
-              <span>סה"כ: ${o.total || ""} ₪</span>
-              ${o.whatsappUrl ? `<a href="${o.whatsappUrl}" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-1.5 rounded-xl text-sm font-bold">וואטסאפ ללקוח</a>` : ""}
+              <span>סה"כ: ${escapeHtml(o.total || "")} ₪</span>
+              ${o.whatsappUrl ? `<a href="${escapeHtml(o.whatsappUrl)}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-1.5 rounded-xl text-sm font-bold">וואטסאפ ללקוח</a>` : ""}
             </div>
           </div>
 
@@ -325,17 +369,17 @@
             ${STATUSES.map(
               (st) => `
               <button
-                onclick="updateStatus('${o.orderNumber}', '${st}')"
+                onclick="updateStatus(decodeURIComponent('${orderNumEncoded}'), decodeURIComponent('${encodeURIComponent(st)}'))"
                 class="py-2.5 px-2 rounded-xl text-sm font-bold transition ${o.status === st ? "bg-stone-900 text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}"
               >
-                ${st}
+                ${escapeHtml(st)}
               </button>
             `,
             ).join("")}
           </div>
         </div>
-      `,
-          )
+      `;
+          })
           .join("");
       }
 
@@ -358,14 +402,15 @@
               "אזל",
               "אזל להיום",
             ].includes(rawAvail);
+            const idEncoded = encodeURIComponent(String(p.id ?? ""));
             return `
           <div class="bg-white rounded-2xl p-4 shadow-sm border ${isAvailable ? "border-stone-200" : "border-red-300 bg-red-50"} flex items-center justify-between gap-3">
             <div>
-              <div class="font-bold text-base ${isAvailable ? "text-stone-900" : "text-red-800 line-through"}">${p.name || ""}</div>
-              <div class="text-sm text-stone-500">${p.price ? p.price + " ₪" : ""} ${p.category ? "· " + p.category : ""}</div>
+              <div class="font-bold text-base ${isAvailable ? "text-stone-900" : "text-red-800 line-through"}">${escapeHtml(p.name || "")}</div>
+              <div class="text-sm text-stone-500">${p.price ? escapeHtml(p.price) + " ₪" : ""} ${p.category ? "· " + escapeHtml(p.category) : ""}</div>
             </div>
             <button
-              onclick="toggleAvailability('${p.id}', ${!isAvailable})"
+              onclick="toggleAvailability(decodeURIComponent('${idEncoded}'), ${!isAvailable})"
               class="px-4 py-3 rounded-xl font-bold text-sm min-w-[100px] transition ${isAvailable ? "bg-emerald-600 text-white hover:bg-emerald-500" : "bg-red-600 text-white hover:bg-red-500"}"
             >
               ${isAvailable ? "זמין" : "אזל להיום"}
