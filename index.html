@@ -713,10 +713,10 @@
               ></textarea>
             </div>
           </div>
-          <p
+          <div
             id="form-error"
             class="text-xs text-red-600 font-medium hidden"
-          ></p>
+          ></div>
         </div>
 
         <!-- מסך אישור הזמנה וקבלה (מופיע רק לאחר אימות הצלחה מול Make ו-Sheets) -->
@@ -869,10 +869,6 @@
     </div>
     <!-- ======================= JAVASCRIPT LOGIC ======================= -->
     <script>
-      // =========================================================================
-      // הגדרות ראשיות
-      // =========================================================================
-
       const SHEET_CSV_URL =
         "https://docs.google.com/spreadsheets/d/e/2PACX-1vTgAohSt9wBtZfUscfqNeQ99qHUOe94XXS9Et80iteVRhDNHGck83BQ8En6Sj1kcMOUlQcTrfr6su4J/pub?gid=241024717&single=true&output=csv";
       const DELIVERY_FEE = 20;
@@ -880,7 +876,6 @@
         "https://hook.eu1.make.com/t18qdp3mo7lifs8ife1i6uz813ry8vif";
       const BAKERY_NAME = "מאפיית השלום";
 
-      // קטגוריות התפריט
       const CATEGORIES = [
         { id: "all", label: "הכל" },
         { id: "breads", label: "לחמי מחמצת" },
@@ -889,7 +884,6 @@
         { id: "cakes", label: "עוגות וקונדיטוריה" },
       ];
 
-      // קטלוג המוצרים של מאפיית השלום
       const PRODUCTS = [
         {
           id: 1,
@@ -1206,7 +1200,6 @@
         `;
       }
 
-      // עזרי ניקוי ובניית קישור וואטסאפ ל-Webhook
       function sanitizeForUrlText(value) {
         if (!value) return "";
         return String(value)
@@ -1235,13 +1228,11 @@
         return `${formatted.slice(0, maxItems).join(", ")} + עוד ${remaining}`;
       }
 
-      // מצב האפליקציה (State)
       let activeCategory = "all";
       let cart = JSON.parse(localStorage.getItem("shalom_bakery_cart") || "{}");
-      let deliveryMethod = "delivery"; // 'delivery' | 'pickup'
+      let deliveryMethod = "delivery";
       let isSubmitting = false;
 
-      // חיווי פתוח / סגור אוטומטי לפי שעון ישראל
       function updateStoreStatus() {
         const banner = document.getElementById("top-status-banner");
         const dot = document.getElementById("top-status-dot");
@@ -1300,7 +1291,6 @@
         }
       }
 
-      // אתחול הדף
       document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("year").textContent = new Date().getFullYear();
         renderCategoryTabs();
@@ -1311,7 +1301,6 @@
         setInterval(updateStoreStatus, 60000);
       });
 
-      // רינדור כפתורי הקטגוריות
       function renderCategoryTabs() {
         const container = document.getElementById("category-tabs");
         container.innerHTML = CATEGORIES.map((cat) => {
@@ -1335,7 +1324,6 @@
         renderProducts();
       }
 
-      // רינדור כרטיסי המוצרים
       function renderProducts() {
         const grid = document.getElementById("products-grid");
         const filtered =
@@ -1419,7 +1407,6 @@
           .join("");
       }
 
-      // עדכון כמות של מוצר בסל
       function changeQuantity(productId, delta) {
         const current = cart[productId] || 0;
         const next = current + delta;
@@ -1440,7 +1427,6 @@
         updateCartUI();
       }
 
-      // חישוב סכומים ועדכון תצוגת הסל
       function getCartTotals() {
         let totalCount = 0;
         let subtotal = 0;
@@ -1530,7 +1516,6 @@
         document.getElementById("cart-total").textContent = `₪${total}`;
       }
 
-      // בחירת משלוח או איסוף עצמי
       function setDeliveryMethod(method) {
         deliveryMethod = method;
         updateDeliveryButtons();
@@ -1557,7 +1542,6 @@
         }
       }
 
-      // פתיחה וסגירה של מגירת הסל
       function openCart() {
         document.getElementById("cart-overlay").classList.remove("hidden");
         document
@@ -1574,7 +1558,28 @@
         document.body.style.overflow = "";
       }
 
-      // שליחת הזמנה ל-Make.com ואימות מול Google Sheets לפני הצגת קבלה
+      function showPriceMismatchError(message) {
+        const errorEl = document.getElementById("form-error");
+        if (!errorEl) {
+          alert(message);
+          window.location.reload();
+          return;
+        }
+        errorEl.innerHTML = `
+          <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 space-y-2">
+            <p class="font-semibold">${escapeHtml(message)}</p>
+            <button
+              type="button"
+              onclick="window.location.reload()"
+              class="inline-flex items-center justify-center bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-4 py-2 rounded-lg transition-colors"
+            >
+              רענן עמוד
+            </button>
+          </div>
+        `;
+        errorEl.classList.remove("hidden");
+      }
+
       async function submitOrder() {
         if (isSubmitting) return;
 
@@ -1648,7 +1653,6 @@
 
         const message = lines.join("\n");
 
-        // בניית פירוט נקי וקישור וואטסאפ מוכן ל-Make
         const cleanBakeryName = sanitizeForUrlText(BAKERY_NAME);
         const phone972 = toInternationalPhone972(phone);
         const cleanNotes = sanitizeForUrlText(notes);
@@ -1694,6 +1698,7 @@
               subtotal,
               deliveryFee,
               total,
+              clientTotal: total,
               itemsSummary,
               whatsappUrl,
               message,
@@ -1708,6 +1713,18 @@
           }
 
           if (!res.ok || !result || result.success !== true) {
+            if (result && result.code === "PRICE_MISMATCH") {
+              showPriceMismatchError(
+                result.error ||
+                  "משהו השתבש בחישוב המחיר. יש לרענן את העמוד ולנסות שוב.",
+              );
+              isSubmitting = false;
+              if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "שלח הזמנה";
+              }
+              return;
+            }
             throw new Error(
               (result && result.error) || "ההזמנה לא אומתה מול המערכת.",
             );
@@ -1781,7 +1798,6 @@
         }
       }
 
-      // איפוס מלא של העגלה והטופס וסגירת המגירה
       function resetOrderAndClose() {
         cart = {};
         localStorage.removeItem("shalom_bakery_cart");
