@@ -74,6 +74,28 @@
       .animate-fade-in {
         animation: fadeIn 0.25s ease-out forwards;
       }
+
+      /* הדפסה נקייה של הקבלה בלבד */
+      @media print {
+        body * {
+          visibility: hidden;
+        }
+        #order-receipt,
+        #order-receipt * {
+          visibility: visible;
+        }
+        #order-receipt {
+          position: fixed;
+          inset: 0;
+          margin: auto;
+          max-width: 420px;
+          height: fit-content;
+          box-shadow: none !important;
+          border: 1px solid #d6cbbd !important;
+          background: #ffffff !important;
+          padding: 20px !important;
+        }
+      }
     </style>
   </head>
   <body class="antialiased selection:bg-wheat/20 selection:text-espresso">
@@ -709,7 +731,7 @@
               ✓
             </div>
             <h4 class="font-display font-bold text-2xl text-espresso">
-              ההזמנה התקבלה ואושרה!
+              ההזמנה התקבלה
             </h4>
             <div
               class="inline-flex items-center gap-2 bg-parchment border border-espresso/10 px-4 py-1.5 rounded-xl"
@@ -718,7 +740,8 @@
               <span
                 id="order-number-display"
                 dir="ltr"
-                class="font-mono font-bold text-sm text-espresso tracking-wide"
+                style="unicode-bidi: isolate"
+                class="font-mono font-bold text-sm text-espresso tracking-wide select-all"
               ></span>
             </div>
           </div>
@@ -726,7 +749,7 @@
           <!-- תיבת הקבלה המלאה -->
           <div
             id="order-receipt"
-            class="rounded-2xl border border-espresso/10 bg-white p-4 text-right text-sm text-espresso shadow-warm space-y-3"
+            class="rounded-3xl border border-espresso/15 bg-white p-5 text-right text-sm text-espresso shadow-warm space-y-3.5"
           >
             <!-- מתמלא דינמית ע"י renderReceipt() -->
           </div>
@@ -1086,18 +1109,51 @@
           .replace(/'/g, "&#39;");
       }
 
+      function formatIls(amount) {
+        return `<bdi dir="ltr">₪${Number(amount) || 0}</bdi>`;
+      }
+
+      function generateOrderNumber(now = new Date()) {
+        const pad = (n) => String(n).padStart(2, "0");
+        const yymmdd = `${String(now.getFullYear()).slice(-2)}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+        const secOfDay =
+          now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+        const rand = Math.floor(Math.random() * 36);
+        const code = (secOfDay * 36 + rand)
+          .toString(36)
+          .toUpperCase()
+          .padStart(4, "0")
+          .slice(-4);
+        return `HS-${yymmdd}-${code}`;
+      }
+
+      function formatReceiptOrderCode(code) {
+        const clean = escapeHtml(code);
+        const parts = clean.split("-");
+        if (parts.length >= 3) {
+          const tail = parts.pop();
+          const prefix = parts.join("-");
+          return `<span class="text-cocoa/70">${prefix}-</span><span class="text-espresso font-extrabold underline decoration-wheat/60 decoration-2 underline-offset-4">${tail}</span>`;
+        }
+        return clean;
+      }
+
       function renderReceipt(r) {
         const receiptEl = document.getElementById("order-receipt");
         if (!receiptEl) return;
 
         const rowsHtml = r.items
-          .map(
-            ({ product, qty, lineTotal }) => `
-              <div class="flex justify-between gap-3 py-1.5 border-b border-espresso/5">
-                <span class="text-espresso">${qty} × ${escapeHtml(product.name)}</span>
-                <span class="font-semibold tabular-nums">₪${lineTotal}</span>
-              </div>`,
-          )
+          .map(({ product, qty, lineTotal }) => {
+            const unitPrice = Number(product.price) || 0;
+            return `
+              <div class="flex items-baseline justify-between gap-3 py-2 border-b border-espresso/10 last:border-b-0">
+                <div class="min-w-0">
+                  <div class="text-espresso font-medium">${qty} × ${escapeHtml(product.name)}</div>
+                  <div class="text-[11px] text-cocoa">${formatIls(unitPrice)} ליחידה</div>
+                </div>
+                <span class="font-semibold tabular-nums shrink-0">${formatIls(lineTotal)}</span>
+              </div>`;
+          })
           .join("");
 
         const deliveryLabel =
@@ -1105,13 +1161,25 @@
             ? "משלוח עד הבית"
             : "איסוף עצמי מהמאפייה";
 
+        const deliveryRowHtml =
+          r.deliveryMethod === "delivery"
+            ? `
+              <div class="flex items-center justify-between text-cocoa">
+                <span>משלוח</span>
+                <span class="tabular-nums">${r.deliveryFee === 0 ? "חינם" : formatIls(r.deliveryFee)}</span>
+              </div>`
+            : "";
+
         receiptEl.innerHTML = `
-          <div class="flex items-center justify-between text-xs text-cocoa border-b border-espresso/10 pb-2">
-            <span>${escapeHtml(r.orderDate)} · ${escapeHtml(r.orderTime)}</span>
-            <span class="font-semibold text-wheat">${deliveryLabel}</span>
+          <div class="flex items-center justify-between gap-2 border-b border-dashed border-espresso/20 pb-3">
+            <div>
+              <div class="font-display font-bold text-base text-espresso">${escapeHtml(BAKERY_NAME)}</div>
+              <div class="text-[11px] text-cocoa">${escapeHtml(r.orderDate)} · ${escapeHtml(r.orderTime)}</div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-parchment text-espresso shrink-0">${deliveryLabel}</span>
           </div>
-          <div class="space-y-1 text-xs text-cocoa">
-            <p><span class="font-semibold text-espresso">לקוח:</span> ${escapeHtml(r.customerName)} (${escapeHtml(r.customerPhone)})</p>
+          <div class="space-y-1 text-xs text-cocoa bg-linen/70 rounded-2xl p-3">
+            <p><span class="font-semibold text-espresso">לקוח:</span> ${escapeHtml(r.customerName)} · <span dir="ltr">${escapeHtml(r.customerPhone)}</span></p>
             ${
               r.deliveryMethod === "delivery" && r.address
                 ? `<p><span class="font-semibold text-espresso">כתובת:</span> ${escapeHtml(r.address)}</p>`
@@ -1123,19 +1191,16 @@
                 : ""
             }
           </div>
-          <div class="pt-1">${rowsHtml}</div>
-          <div class="space-y-1 pt-2 text-xs">
-            <div class="flex justify-between text-cocoa">
+          <div class="pt-0.5">${rowsHtml}</div>
+          <div class="space-y-1.5 pt-2.5 border-t border-dashed border-espresso/20 text-xs">
+            <div class="flex items-center justify-between text-cocoa">
               <span>מאפים</span>
-              <span class="tabular-nums">₪${r.subtotal}</span>
+              <span class="tabular-nums">${formatIls(r.subtotal)}</span>
             </div>
-            <div class="flex justify-between text-cocoa">
-              <span>משלוח</span>
-              <span class="tabular-nums">${r.deliveryFee === 0 ? "חינם" : `₪${r.deliveryFee}`}</span>
-            </div>
-            <div class="flex justify-between text-base font-bold text-espresso pt-2 border-t border-espresso/10">
+            ${deliveryRowHtml}
+            <div class="flex items-center justify-between text-base font-bold text-espresso pt-2 border-t border-espresso/10">
               <span>סה״כ</span>
-              <span class="tabular-nums">₪${r.total}</span>
+              <span class="tabular-nums">${formatIls(r.total)}</span>
             </div>
           </div>
         `;
@@ -1537,11 +1602,7 @@
 
         const now = new Date();
         const orderDate = now.toLocaleDateString("he-IL");
-        const pad = (n) => String(n).padStart(2, "0");
-        const datePart = `${pad(now.getDate())}${pad(now.getMonth() + 1)}${String(now.getFullYear()).slice(-2)}`;
-        const timePart = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-        const randPart = Math.floor(10 + Math.random() * 90);
-        const orderNumber = `HS-${datePart}-${timePart}-${randPart}`;
+        const orderNumber = generateOrderNumber(now);
         const orderTime = now.toLocaleTimeString("he-IL", {
           hour: "2-digit",
           minute: "2-digit",
@@ -1675,9 +1736,14 @@
             .classList.add("hidden");
           document.getElementById("cart-footer").classList.add("hidden");
 
+          const drawerCountEl = document.getElementById("cart-drawer-count");
+          if (drawerCountEl) {
+            drawerCountEl.textContent = "התקבלה";
+          }
+
           const orderNumberEl = document.getElementById("order-number-display");
           if (orderNumberEl) {
-            orderNumberEl.textContent = finalOrderNumber;
+            orderNumberEl.innerHTML = formatReceiptOrderCode(finalOrderNumber);
           }
 
           renderReceipt({
