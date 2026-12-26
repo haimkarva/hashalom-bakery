@@ -241,14 +241,6 @@
                 ></span>
                 נאפה טרי בכל בוקר בתנור אבן
               </span>
-
-              <!-- תגית פתוח/סגור אוטומטית בראש האתר -->
-              <div
-                id="store-status-badge-hero"
-                class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold backdrop-blur-sm border transition-colors"
-              >
-                <!-- מתעדכן אוטומטית ע"י JavaScript -->
-              </div>
             </div>
 
             <h1
@@ -1188,14 +1180,11 @@
           <div class="pt-0.5">${rowsHtml}</div>
           <div class="space-y-1.5 pt-2.5 border-t border-dashed border-espresso/20 text-xs">
             <div class="flex items-center justify-between text-cocoa">
-              <span>מאפים</span>
-              <span class="tabular-nums">${formatIls(r.subtotal)}</span>
-            </div>
             ${deliveryRowHtml}
-            <div class="flex items-center justify-between text-base font-bold text-espresso pt-2 border-t border-espresso/10">
-              <span>סה״כ</span>
-              <span class="tabular-nums">${formatIls(r.total)}</span>
-            </div>
+          <div class="flex w-full items-center justify-between text-base font-bold text-espresso pt-2 border-t border-espresso/10">
+           <span>סה״כ</span>
+           <span class="tabular-nums" dir="ltr">${formatIls(r.total)}</span>
+           </div>
           </div>
         `;
       }
@@ -1754,9 +1743,6 @@
           document.getElementById("cart-footer").classList.add("hidden");
 
           const drawerCountEl = document.getElementById("cart-drawer-count");
-          if (drawerCountEl) {
-            drawerCountEl.textContent = "התקבלה";
-          }
 
           const orderNumberEl = document.getElementById("order-number-display");
           if (orderNumberEl) {
@@ -1782,6 +1768,11 @@
             successEl.classList.remove("hidden");
             successEl.classList.add("flex");
           }
+          cart = {};
+          localStorage.removeItem("shalom_bakery_cart");
+          const badgeEl = document.getElementById("cart-badge");
+          if (badgeEl) badgeEl.textContent = "0";
+          renderProducts();
         } catch (err) {
           console.error("שגיאה בשליחת ההזמנה:", err);
           errorEl.textContent =
@@ -1830,6 +1821,10 @@
         const receiptEl = document.getElementById("order-receipt");
         if (receiptEl) {
           receiptEl.innerHTML = "";
+        }
+        const drawerCountEl = document.getElementById("cart-drawer-count");
+        if (drawerCountEl) {
+          drawerCountEl.textContent = "0 פריטים";
         }
         document
           .getElementById("cart-items-container")
