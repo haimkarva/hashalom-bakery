@@ -1,143 +1,170 @@
-const crypto = require("crypto");
+const DELIVERY_FEE_ILS = 20;
+const MAX_QTY_PER_ITEM = 100;
 
-const COOKIE_NAME = "bakery_admin_session";
-const ALLOWED_POST_ACTIONS = new Set([
-  "updateOrderStatus",
-  "toggleProductAvailability",
-]);
-
-function parseCookies(cookieHeader = "") {
-  return Object.fromEntries(
-    cookieHeader
-      .split(";")
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .map((part) => {
-        const idx = part.indexOf("=");
-        return idx === -1
-          ? [part, ""]
-          : [part.slice(0, idx), part.slice(idx + 1)];
-      }),
-  );
-}
-
-function isAuthenticated(req, secret) {
-  const cookies = parseCookies(req.headers.cookie || "");
-  const token = cookies[COOKIE_NAME];
-  if (!token || !token.includes(".")) return false;
-
-  const [payloadB64, sig] = token.split(".");
-  const expectedSig = crypto
-    .createHmac("sha256", secret)
-    .update(payloadB64)
-    .digest("base64url");
-
-  const sigBuf = Buffer.from(sig);
-  const expectedBuf = Buffer.from(expectedSig);
-  if (sigBuf.length !== expectedBuf.length) return false;
-  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return false;
-
-  try {
-    const payload = JSON.parse(
-      Buffer.from(payloadB64, "base64url").toString("utf8"),
-    );
-    return Boolean(payload && payload.exp && Date.now() < payload.exp);
-  } catch {
-    return false;
+function normalizeItems(rawItems) {
+  if (!Array.isArray(rawItems) || rawItems.length === 0) {
+    return { error: "Empty cart" };
   }
-}
 
-function readJsonBody(req) {
-  if (req.body && typeof req.body === "object") {
-    return Promise.resolve(req.body);
+  const normalized = [];
+  for (const item of rawItems) {
+    const id = Number(item && item.id);
+    const qty = Number(item && item.qty);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return { error: `Invalid product id: ${item && item.id}` };
+    }
+    if (!Number.isInteger(qty) || qty <= 0 || qty > MAX_QTY_PER_ITEM) {
+      return { error: `Invalid qty for product ${id}` };
+    }
+
+    normalized.push({ id, qty });
   }
-  return new Promise((resolve, reject) => {
-    let raw = "";
-    req.on("data", (chunk) => {
-      raw += chunk;
-      if (raw.length > 32_000) reject(new Error("Body too large"));
-    });
-    req.on("end", () => {
-      try {
-        resolve(raw ? JSON.parse(raw) : {});
-      } catch {
-        reject(new Error("Invalid JSON"));
-      }
-    });
-    req.on("error", reject);
-  });
-}
 
-function extractJsonPayload(text) {
-  const jsonpMatch = text.match(/^[^(]+\(([\s\S]*)\);?\s*$/);
-  return jsonpMatch ? jsonpMatch[1] : text;
+  return { items: normalized };
 }
 
 module.exports = async (req, res) => {
-  const { SESSION_SECRET, APPS_SCRIPT_URL, APPS_SCRIPT_TOKEN } = process.env;
-  if (!SESSION_SECRET || !APPS_SCRIPT_URL) {
-    return res.status(500).json({ error: "Missing server config" });
+  if (req.method !== "POST") {
+    return res
+      .status(405)
+      .json({ success: false, error: "Method not allowed" });
   }
 
-  if (!isAuthenticated(req, SESSION_SECRET)) {
-    return res.status(401).json({ error: "Unauthorized" });
+  const appsScriptUrl = process.env.APPS_SCRIPT_URL;
+  const appsScriptToken = process.env.APPS_SCRIPT_TOKEN;
+
+  if (!appsScriptUrl || !appsScriptToken) {
+    return res.status(500).json({
+      success: false,
+      error:
+        "Server configuration missing (APPS_SCRIPT_URL / APPS_SCRIPT_TOKEN)",
+    });
   }
 
-  if (req.method === "GET") {
+  let body = req.body;
+  if (typeof body === "string") {
     try {
-      const url = new URL(APPS_SCRIPT_URL);
-      if (APPS_SCRIPT_TOKEN) {
-        url.searchParams.set("token", APPS_SCRIPT_TOKEN);
-      }
-
-      const upstream = await fetch(url.toString(), { method: "GET" });
-      const text = await upstream.text();
-      const jsonPayload = extractJsonPayload(text);
-
-      res.setHeader("Content-Type", "application/json; charset=utf-8");
-      return res.status(upstream.ok ? 200 : upstream.status).send(jsonPayload);
+      body = JSON.parse(body);
     } catch {
       return res
-        .status(502)
-        .json({ error: "Failed to fetch orders from Apps Script" });
+        .status(400)
+        .json({ success: false, error: "Invalid JSON body" });
     }
   }
 
-  if (req.method === "POST") {
-    let body;
+  if (!body || typeof body !== "object") {
+    return res
+      .status(400)
+      .json({ success: false, error: "Invalid order payload" });
+  }
+
+  const deliveryMethod =
+    body.deliveryMethod === "pickup"
+      ? "pickup"
+      : body.deliveryMethod === "delivery"
+        ? "delivery"
+        : null;
+
+  if (!deliveryMethod) {
+    return res
+      .status(400)
+      .json({ success: false, error: "Invalid deliveryMethod" });
+  }
+
+  const customerName = String(body.customerName || "").trim();
+  const customerPhone = String(body.customerPhone || "").trim();
+  const address = String(body.address || "").trim();
+  const notes = String(body.notes || "").trim();
+
+  if (
+    !customerName ||
+    !customerPhone ||
+    (deliveryMethod === "delivery" && !address)
+  ) {
+    return res
+      .status(400)
+      .json({ success: false, error: "Missing required customer details" });
+  }
+
+  const checked = normalizeItems(body.items);
+  if (checked.error) {
+    return res.status(400).json({ success: false, error: checked.error });
+  }
+
+  const clientTotal =
+    body.clientTotal !== undefined &&
+    body.clientTotal !== null &&
+    body.clientTotal !== ""
+      ? Number(body.clientTotal)
+      : undefined;
+
+  const scriptPayload = {
+    action: "createOrder",
+    token: appsScriptToken,
+    orderDate: String(body.orderDate || "").trim(),
+    orderNumber: String(body.orderNumber || "").trim(),
+    orderTime: String(body.orderTime || "").trim(),
+    customerName,
+    customerPhone,
+    deliveryMethod,
+    address: deliveryMethod === "delivery" ? address : "",
+    notes,
+    items: checked.items,
+    itemsJson: JSON.stringify(checked.items),
+    clientTotal,
+  };
+
+  try {
+    const upstream = await fetch(appsScriptUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(scriptPayload),
+      redirect: "follow",
+    });
+
+    const text = await upstream.text();
+    let parsed = null;
     try {
-      body = await readJsonBody(req);
+      parsed = JSON.parse(text);
     } catch {
-      return res.status(400).json({ error: "Invalid JSON body" });
+      parsed = null;
     }
 
-    const action = String(body.action || "");
-    if (!ALLOWED_POST_ACTIONS.has(action)) {
-      return res.status(400).json({ error: "Unsupported action" });
-    }
-
-    const payload = { ...body };
-    if (APPS_SCRIPT_TOKEN) {
-      payload.token = APPS_SCRIPT_TOKEN;
-    }
-
-    try {
-      const upstream = await fetch(APPS_SCRIPT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload),
-        redirect: "follow",
+    if (!upstream.ok || !parsed || parsed.success !== true) {
+      if (parsed && parsed.code === "PRICE_MISMATCH") {
+        return res.status(409).json(parsed);
+      }
+      if (parsed && parsed.code === "UNAUTHORIZED") {
+        return res
+          .status(401)
+          .json({ success: false, error: "Unauthorized upstream token" });
+      }
+      return res.status(upstream.ok ? 502 : upstream.status).json({
+        success: false,
+        error:
+          (parsed && parsed.error) || "Order creation failed in Apps Script",
       });
-
-      const text = await upstream.text();
-      const jsonPayload = extractJsonPayload(text);
-
-      res.setHeader("Content-Type", "application/json; charset=utf-8");
-      return res.status(upstream.ok ? 200 : upstream.status).send(jsonPayload);
-    } catch {
-      return res.status(502).json({ error: "Failed to update Apps Script" });
     }
-  }
 
-  return res.status(405).json({ error: "Method not allowed" });
+    const deliveryFee = deliveryMethod === "delivery" ? DELIVERY_FEE_ILS : 0;
+
+    return res.status(200).json({
+      success: true,
+      orderNumber: parsed.orderNumber || scriptPayload.orderNumber,
+      subtotal: Number.isFinite(Number(parsed.subtotal))
+        ? Number(parsed.subtotal)
+        : undefined,
+      deliveryFee: Number.isFinite(Number(parsed.deliveryFee))
+        ? Number(parsed.deliveryFee)
+        : deliveryFee,
+      total: Number.isFinite(Number(parsed.total))
+        ? Number(parsed.total)
+        : undefined,
+    });
+  } catch {
+    return res
+      .status(502)
+      .json({ success: false, error: "Failed to reach Apps Script" });
+  }
 };
