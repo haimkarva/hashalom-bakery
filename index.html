@@ -861,8 +861,7 @@
     </div>
     <!-- ======================= JAVASCRIPT LOGIC ======================= -->
     <script>
-      const SHEET_CSV_URL =
-        "https://docs.google.com/spreadsheets/d/e/2PACX-1vTgAohSt9wBtZfUscfqNeQ99qHUOe94XXS9Et80iteVRhDNHGck83BQ8En6Sj1kcMOUlQcTrfr6su4J/pub?gid=241024717&single=true&output=csv";
+      const AVAILABILITY_API_URL = "/api/availability";
       const DELIVERY_FEE = 20;
       const BAKERY_NAME = "מאפיית השלום";
 
@@ -1005,82 +1004,44 @@
         },
       ];
 
-      function parseCSV(text) {
-        const rows = [];
-        let row = [],
-          cell = "",
-          inQuotes = false;
-        for (let i = 0; i < text.length; i++) {
-          const c = text[i],
-            next = text[i + 1];
-          if (c === '"' && inQuotes && next === '"') {
-            cell += '"';
-            i++;
-          } else if (c === '"') {
-            inQuotes = !inQuotes;
-          } else if (c === "," && !inQuotes) {
-            row.push(cell);
-            cell = "";
-          } else if ((c === "\n" || c === "\r") && !inQuotes) {
-            if (cell || row.length) {
-              row.push(cell);
-              rows.push(row);
-              row = [];
-              cell = "";
-            }
-            if (c === "\r" && next === "\n") i++;
-          } else {
-            cell += c;
+      function removeUnavailableItemsFromCart() {
+        let changed = false;
+        Object.keys(cart).forEach((id) => {
+          const product = PRODUCTS.find((p) => String(p.id) === String(id));
+          if (!product || product.available === false) {
+            delete cart[id];
+            changed = true;
           }
+        });
+        if (changed) {
+          localStorage.setItem("shalom_bakery_cart", JSON.stringify(cart));
+          updateCartUI();
         }
-        if (cell || row.length) {
-          row.push(cell);
-          rows.push(row);
-        }
-        return rows;
       }
 
-      async function loadProductsFromSheet() {
-        if (!SHEET_CSV_URL || SHEET_CSV_URL.includes("הדבק_כאן")) return;
-
+      async function loadAvailabilityFromApi() {
         try {
-          const separator = SHEET_CSV_URL.includes("?") ? "&" : "?";
-          const res = await fetch(
-            `${SHEET_CSV_URL}${separator}_=${Date.now()}`,
+          const res = await fetch(AVAILABILITY_API_URL, { cache: "no-store" });
+          if (!res.ok) return;
+          const data = await res.json();
+          const items = Array.isArray(data.products) ? data.products : [];
+          if (items.length === 0) return;
+
+          const availabilityMap = new Map(
+            items.map((p) => [String(p.id), Boolean(p.available)]),
           );
-          if (!res.ok) throw new Error("שגיאה בטעינת הגיליון");
 
-          const csvText = await res.text();
-          const rows = parseCSV(csvText);
-          if (rows.length < 2) return;
+          PRODUCTS.forEach((product) => {
+            const key = String(product.id);
+            if (availabilityMap.has(key)) {
+              product.available = availabilityMap.get(key);
+            }
+          });
 
-          const headers = rows[0].map((h) => h.trim().toLowerCase());
-          const loaded = rows
-            .slice(1)
-            .filter((r) => r.length >= 2 && r[0].trim() !== "")
-            .map((r) => {
-              const obj = {};
-              headers.forEach((h, i) => (obj[h] = (r[i] || "").trim()));
-              return {
-                id: Number(obj.id) || obj.id,
-                name: obj.name,
-                category: obj.category,
-                price: Number(obj.price) || 0,
-                description: obj.description,
-                image: obj.image,
-                available: !["false", "אזל", "לא", "לא זמין"].includes(
-                  String(obj.available).trim().toLowerCase(),
-                ),
-              };
-            });
-
-          if (loaded.length > 0) {
-            PRODUCTS.length = 0;
-            PRODUCTS.push(...loaded);
-            renderProducts();
-          }
+          removeUnavailableItemsFromCart();
+          renderProducts();
         } catch (err) {
-          console.warn("משתמש בנתוני הגיבוי המקומיים:", err);
+          console.warn("לא ניתן לעדכן זמינות חיה מ-/api/availability:", err);
         }
       }
 
@@ -1286,6 +1247,7 @@
         updateCartUI();
         updateStoreStatus();
         setInterval(updateStoreStatus, 60000);
+        loadAvailabilityFromApi();
       });
 
       function renderCategoryTabs() {
@@ -1324,7 +1286,7 @@
             const qty = isAvailable ? cart[product.id] || 0 : 0;
 
             return `
-              <article class="bg-white rounded-3xl overflow-hidden shadow-warm border border-espresso/5 flex flex-col transition-all duration-300 group ${
+              <article data-product-id="${escapeHtml(product.id)}" class="bg-white rounded-3xl overflow-hidden shadow-warm border border-espresso/5 flex flex-col transition-all duration-300 group ${
                 isAvailable ? "hover:shadow-warmHover" : "opacity-75"
               }">
                 <div class="relative h-56 overflow-hidden bg-parchment">
@@ -1339,13 +1301,13 @@
                   ${
                     !isAvailable
                       ? `
-                    <span class="absolute top-3 right-3 bg-rose-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-sm">
+                    <span data-availability-badge class="absolute top-3 right-3 bg-rose-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-sm">
                       אזל להיום
                     </span>
                   `
                       : product.tag
                         ? `
-                    <span class="absolute top-3 right-3 bg-linen/95 backdrop-blur-sm text-espresso text-xs font-bold px-3 py-1 rounded-full shadow-sm">
+                    <span data-availability-badge class="absolute top-3 right-3 bg-linen/95 backdrop-blur-sm text-espresso text-xs font-bold px-3 py-1 rounded-full shadow-sm">
                       ${product.tag}
                     </span>
                   `
@@ -1364,14 +1326,14 @@
                   ${
                     !isAvailable
                       ? `
-                    <button disabled
+                    <button disabled data-order-btn
                             class="w-full inline-flex items-center justify-center bg-parchment/70 text-cocoa/60 font-semibold py-3 rounded-2xl cursor-not-allowed">
                       <span>אזל מהמלאי להיום</span>
                     </button>
                   `
                       : qty === 0
                         ? `
-                    <button onclick="changeQuantity(${product.id}, 1)"
+                    <button data-order-btn onclick="changeQuantity(${product.id}, 1)"
                             class="w-full inline-flex items-center justify-center gap-2 bg-parchment hover:bg-espresso text-espresso hover:text-linen font-semibold py-3 rounded-2xl transition-colors active:scale-[0.98]">
                       <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
@@ -1740,8 +1702,6 @@
             .classList.add("hidden");
           document.getElementById("cart-footer").classList.add("hidden");
 
-          const drawerCountEl = document.getElementById("cart-drawer-count");
-
           const orderNumberEl = document.getElementById("order-number-display");
           if (orderNumberEl) {
             orderNumberEl.innerHTML = formatReceiptOrderCode(finalOrderNumber);
@@ -1855,8 +1815,6 @@
           closeCart();
         }
       });
-
-      loadProductsFromSheet();
     </script>
   </body>
 </html>
