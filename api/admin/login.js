@@ -22,18 +22,31 @@ function verifyPassword(password, storedHash) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let raw = "";
+    let settled = false;
+
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+
     req.on("data", (chunk) => {
+      if (settled) return;
       raw += chunk;
-      if (raw.length > 10_000) reject(new Error("Body too large"));
-    });
-    req.on("end", () => {
-      try {
-        resolve(raw ? JSON.parse(raw) : {});
-      } catch {
-        reject(new Error("Invalid JSON"));
+      if (raw.length > 10_000) {
+        fail(new Error("Body too large"));
       }
     });
-    req.on("error", reject);
+    req.on("end", () => {
+      if (settled) return;
+      try {
+        settled = true;
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        fail(new Error("Invalid JSON"));
+      }
+    });
+    req.on("error", fail);
   });
 }
 
@@ -57,9 +70,11 @@ module.exports = async (req, res) => {
   const username = String(body.username || "");
   const password = String(body.password || "");
 
+  const userBuf = Buffer.from(username);
+  const expectedUserBuf = Buffer.from(ADMIN_USER);
   const userMatch =
-    username.length === ADMIN_USER.length &&
-    crypto.timingSafeEqual(Buffer.from(username), Buffer.from(ADMIN_USER));
+    userBuf.length === expectedUserBuf.length &&
+    crypto.timingSafeEqual(userBuf, expectedUserBuf);
   const passMatch = verifyPassword(password, ADMIN_PASSWORD_HASH);
 
   if (!userMatch || !passMatch) {
