@@ -1,21 +1,35 @@
 const DELIVERY_FEE_ILS = 20;
 const MAX_QTY_PER_ITEM = 100;
 
+function reject(res, status, step, error, extra = {}) {
+  console.warn("[api/orders] rejected", { status, step, error });
+  return res.status(status).json({
+    success: false,
+    step,
+    error,
+    ...extra,
+  });
+}
+
 function normalizeItems(rawItems) {
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
-    return { error: "Empty cart" };
+    return { step: "items_empty", error: "Empty cart" };
   }
 
   const normalized = [];
-  for (const item of rawItems) {
+  for (let i = 0; i < rawItems.length; i++) {
+    const item = rawItems[i];
     const id = Number(item && item.id);
     const qty = Number(item && item.qty);
 
     if (!Number.isInteger(id) || id <= 0) {
-      return { error: `Invalid product id: ${item && item.id}` };
+      return {
+        step: "item_id",
+        error: `Invalid product id at index ${i}: ${item && item.id}`,
+      };
     }
     if (!Number.isInteger(qty) || qty <= 0 || qty > MAX_QTY_PER_ITEM) {
-      return { error: `Invalid qty for product ${id}` };
+      return { step: "item_qty", error: `Invalid qty for product ${id}` };
     }
 
     normalized.push({ id, qty });
@@ -26,20 +40,19 @@ function normalizeItems(rawItems) {
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") {
-    return res
-      .status(405)
-      .json({ success: false, error: "Method not allowed" });
+    return reject(res, 405, "method", "Method not allowed");
   }
 
   const appsScriptUrl = process.env.APPS_SCRIPT_URL;
   const appsScriptToken = process.env.APPS_SCRIPT_TOKEN;
 
   if (!appsScriptUrl || !appsScriptToken) {
-    return res.status(500).json({
-      success: false,
-      error:
-        "Server configuration missing (APPS_SCRIPT_URL / APPS_SCRIPT_TOKEN)",
-    });
+    return reject(
+      res,
+      500,
+      "env",
+      "Server configuration missing (APPS_SCRIPT_URL / APPS_SCRIPT_TOKEN)",
+    );
   }
 
   let body = req.body;
@@ -47,16 +60,12 @@ module.exports = async (req, res) => {
     try {
       body = JSON.parse(body);
     } catch {
-      return res
-        .status(400)
-        .json({ success: false, error: "Invalid JSON body" });
+      return reject(res, 400, "parse_json", "Invalid JSON body");
     }
   }
 
   if (!body || typeof body !== "object") {
-    return res
-      .status(400)
-      .json({ success: false, error: "Invalid order payload" });
+    return reject(res, 400, "payload_type", "Invalid order payload");
   }
 
   const deliveryMethod =
@@ -67,9 +76,7 @@ module.exports = async (req, res) => {
         : null;
 
   if (!deliveryMethod) {
-    return res
-      .status(400)
-      .json({ success: false, error: "Invalid deliveryMethod" });
+    return reject(res, 400, "delivery_method", "Invalid deliveryMethod");
   }
 
   const customerName = String(body.customerName || "").trim();
@@ -82,14 +89,17 @@ module.exports = async (req, res) => {
     !customerPhone ||
     (deliveryMethod === "delivery" && !address)
   ) {
-    return res
-      .status(400)
-      .json({ success: false, error: "Missing required customer details" });
+    return reject(
+      res,
+      400,
+      "customer_fields",
+      "Missing required customer details",
+    );
   }
 
   const checked = normalizeItems(body.items);
   if (checked.error) {
-    return res.status(400).json({ success: false, error: checked.error });
+    return reject(res, 400, checked.step, checked.error);
   }
 
   const clientTotal =
@@ -133,18 +143,26 @@ module.exports = async (req, res) => {
 
     if (!upstream.ok || !parsed || parsed.success !== true) {
       if (parsed && parsed.code === "PRICE_MISMATCH") {
-        return res.status(409).json(parsed);
+        return reject(
+          res,
+          409,
+          "upstream_price_mismatch",
+          parsed.error || "Price mismatch",
+          parsed,
+        );
       }
       if (parsed && parsed.code === "UNAUTHORIZED") {
-        return res
-          .status(401)
-          .json({ success: false, error: "Unauthorized upstream token" });
+        return reject(res, 401, "upstream_auth", "Unauthorized upstream token");
       }
-      return res.status(upstream.ok ? 502 : upstream.status).json({
-        success: false,
-        error:
-          (parsed && parsed.error) || "Order creation failed in Apps Script",
-      });
+      const upstreamError =
+        (parsed && typeof parsed.error === "string" && parsed.error.trim()) ||
+        "Order creation failed in Apps Script";
+      return reject(
+        res,
+        upstream.ok ? 502 : upstream.status,
+        "upstream_failed",
+        upstreamError,
+      );
     }
 
     const deliveryFee = deliveryMethod === "delivery" ? DELIVERY_FEE_ILS : 0;
@@ -163,8 +181,6 @@ module.exports = async (req, res) => {
         : undefined,
     });
   } catch {
-    return res
-      .status(502)
-      .json({ success: false, error: "Failed to reach Apps Script" });
+    return reject(res, 502, "upstream_network", "Failed to reach Apps Script");
   }
 };
