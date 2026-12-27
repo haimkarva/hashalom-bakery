@@ -69,6 +69,21 @@ function isAdminAuthorized(req) {
   return verifySessionToken(cookies[COOKIE_NAME] || "", secret);
 }
 
+function parseBody(req) {
+  let body = req.body;
+  if (typeof body === "string") {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      return { error: "Invalid JSON body" };
+    }
+  }
+  if (!body || typeof body !== "object") {
+    return { error: "Invalid request body" };
+  }
+  return { body };
+}
+
 async function parseUpstreamJson(response) {
   const text = await response.text();
   try {
@@ -131,17 +146,13 @@ module.exports = async (req, res) => {
   }
 
   if (req.method === "PATCH") {
-    let body = req.body;
-    if (typeof body === "string") {
-      try {
-        body = JSON.parse(body);
-      } catch {
-        return reject(res, 400, "parse_json", "Invalid JSON body");
-      }
+    const { body, error } = parseBody(req);
+    if (error) {
+      return reject(res, 400, "parse_json", error);
     }
 
-    const orderNumber = body && String(body.orderNumber || "").trim();
-    const status = body && String(body.status || "").trim();
+    const orderNumber = String(body.orderNumber || "").trim();
+    const status = String(body.status || "").trim();
     if (!orderNumber || !status) {
       return reject(res, 400, "validation", "Missing orderNumber or status");
     }
@@ -170,6 +181,68 @@ module.exports = async (req, res) => {
       }
 
       return res.status(200).json({ success: true, orderNumber, status });
+    } catch {
+      return reject(
+        res,
+        502,
+        "upstream_network",
+        "Failed to reach Apps Script",
+      );
+    }
+  }
+
+  if (req.method === "POST") {
+    const { body, error } = parseBody(req);
+    if (error) {
+      return reject(res, 400, "parse_json", error);
+    }
+
+    const id = body.id;
+    const available = body.available;
+    if (
+      id === undefined ||
+      id === null ||
+      String(id).trim() === "" ||
+      typeof available !== "boolean"
+    ) {
+      return reject(
+        res,
+        400,
+        "validation",
+        "Missing or invalid id / available",
+      );
+    }
+
+    try {
+      const upstream = await fetch(appsScriptUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggleProductAvailability",
+          token: appsScriptToken,
+          id,
+          available,
+        }),
+        redirect: "follow",
+      });
+
+      const parsed = await parseUpstreamJson(upstream);
+      if (!upstream.ok || !parsed || parsed.success !== true) {
+        const isAuthError = parsed && parsed.code === "UNAUTHORIZED";
+        return reject(
+          res,
+          isAuthError ? 401 : upstream.ok ? 502 : upstream.status,
+          isAuthError ? "upstream_auth" : "upstream_failed",
+          (parsed && parsed.error) || "Failed to update product availability",
+        );
+      }
+
+      return res.status(200).json({
+        success: true,
+        id,
+        available:
+          typeof parsed.available === "boolean" ? parsed.available : available,
+      });
     } catch {
       return reject(
         res,
