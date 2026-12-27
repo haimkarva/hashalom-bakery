@@ -864,8 +864,6 @@
       const SHEET_CSV_URL =
         "https://docs.google.com/spreadsheets/d/e/2PACX-1vTgAohSt9wBtZfUscfqNeQ99qHUOe94XXS9Et80iteVRhDNHGck83BQ8En6Sj1kcMOUlQcTrfr6su4J/pub?gid=241024717&single=true&output=csv";
       const DELIVERY_FEE = 20;
-      const MAKE_WEBHOOK_URL =
-        "https://hook.eu1.make.com/t18qdp3mo7lifs8ife1i6uz813ry8vif";
       const BAKERY_NAME = "מאפיית השלום";
 
       const CATEGORIES = [
@@ -1669,7 +1667,7 @@
         }
 
         try {
-          const res = await fetch(MAKE_WEBHOOK_URL, {
+          const res = await fetch("/api/orders", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
