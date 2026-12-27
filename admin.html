@@ -15,128 +15,188 @@
     </style>
   </head>
   <body class="bg-stone-100 text-stone-900 min-h-screen pb-12">
-    <!-- סרגל עליון -->
-    <header class="bg-stone-900 text-white sticky top-0 z-20 shadow-md">
+    <!-- מסך התחברות -->
+    <section
+      id="loginScreen"
+      class="min-h-screen flex items-center justify-center px-4"
+    >
       <div
-        class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+        class="w-full max-w-sm bg-white rounded-2xl shadow-md border border-stone-200 p-6"
       >
-        <div class="flex items-center gap-3">
-          <h1 class="text-xl font-bold">לוח ניהול למאפייה</h1>
-          <span id="lastUpdate" class="text-xs text-stone-400">טוען...</span>
-        </div>
-        <div class="flex items-center gap-2">
+        <h1 class="text-xl font-black text-stone-900 mb-1">
+          כניסת צוות למאפייה
+        </h1>
+        <p class="text-sm text-stone-500 mb-5">
+          התחבר כדי לצפות בהזמנות ולעדכן מלאי.
+        </p>
+        <form id="loginForm" class="space-y-3">
+          <div>
+            <label
+              for="loginUser"
+              class="block text-sm font-bold text-stone-700 mb-1"
+            >
+              שם משתמש
+            </label>
+            <input
+              id="loginUser"
+              type="text"
+              autocomplete="username"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
+          </div>
+          <div>
+            <label
+              for="loginPass"
+              class="block text-sm font-bold text-stone-700 mb-1"
+            >
+              סיסמה
+            </label>
+            <input
+              id="loginPass"
+              type="password"
+              autocomplete="current-password"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
+          </div>
           <button
-            id="soundBtn"
-            onclick="toggleSound()"
-            class="bg-stone-700 hover:bg-stone-600 px-3 py-2 rounded-lg text-sm font-medium transition"
+            type="submit"
+            id="loginBtn"
+            class="w-full bg-stone-900 hover:bg-stone-800 text-white font-bold py-2.5 rounded-xl transition"
           >
-            🔇 הפעל צליל
+            כניסה ללוח
           </button>
-          <button
-            onclick="loadData(true)"
-            class="bg-amber-600 hover:bg-amber-500 px-3 py-2 rounded-lg text-sm font-medium transition"
-          >
-            🔄 רענן עכשיו
-          </button>
-        </div>
+        </form>
+        <p
+          id="loginError"
+          class="text-sm font-bold text-red-600 mt-3 min-h-[1.25rem]"
+        ></p>
       </div>
+    </section>
 
-      <!-- טאבים ראשיים -->
-      <div class="max-w-5xl mx-auto px-4 flex border-t border-stone-800">
-        <button
-          id="tabOrders"
-          onclick="switchTab('orders')"
-          class="flex-1 py-3 text-center font-bold border-b-4 border-amber-500 text-amber-400 text-lg"
-        >
-          הזמנות
-        </button>
-        <button
-          id="tabProducts"
-          onclick="switchTab('products')"
-          class="flex-1 py-3 text-center font-bold border-b-4 border-transparent text-stone-400 hover:text-white text-lg"
-        >
-          מלאי ותפריט
-        </button>
-      </div>
-    </header>
-
-    <main class="max-w-5xl mx-auto px-4 mt-5">
-      <!-- אזהרת URL חסר -->
-      <div
-        id="configWarning"
-        class="hidden bg-red-100 border border-red-400 text-red-800 px-4 py-3 rounded-xl mb-4 font-medium"
-      >
-        שים לב: עוד לא הדבקת את ה-Web App URL במשתנה SCRIPT_URL בראש הקובץ.
-      </div>
-
-      <!-- אזור הזמנות -->
-      <section id="ordersSection">
-        <!-- סינון סטטוס -->
-        <div class="flex flex-wrap gap-2 mb-5">
-          <button
-            onclick="setFilter('חדש')"
-            data-filter="חדש"
-            class="filter-btn bg-stone-900 text-white px-4 py-2.5 rounded-xl font-bold text-base shadow-sm"
-          >
-            חדש
-          </button>
-          <button
-            onclick="setFilter('בהכנה')"
-            data-filter="בהכנה"
-            class="filter-btn bg-white text-stone-700 px-4 py-2.5 rounded-xl font-bold text-base shadow-sm border"
-          >
-            בהכנה
-          </button>
-          <button
-            onclick="setFilter('מוכן לאיסוף')"
-            data-filter="מוכן לאיסוף"
-            class="filter-btn bg-white text-stone-700 px-4 py-2.5 rounded-xl font-bold text-base shadow-sm border"
-          >
-            מוכן לאיסוף
-          </button>
-          <button
-            onclick="setFilter('נמסר')"
-            data-filter="נמסר"
-            class="filter-btn bg-white text-stone-700 px-4 py-2.5 rounded-xl font-bold text-base shadow-sm border"
-          >
-            נמסר
-          </button>
-          <button
-            onclick="setFilter('הכל')"
-            data-filter="הכל"
-            class="filter-btn bg-white text-stone-700 px-4 py-2.5 rounded-xl font-bold text-base shadow-sm border"
-          >
-            הכל
-          </button>
-          <button
-            onclick="setFilter('מבוטל')"
-            data-filter="מבוטל"
-            class="filter-btn bg-white text-stone-700 px-4 py-2.5 rounded-xl font-bold text-base shadow-sm border"
-          >
-            ביטולים
-          </button>
-        </div>
-
+    <!-- לוח ניהול (מוצג רק אחרי אימות) -->
+    <div id="adminApp" class="hidden">
+      <!-- סרגל עליון -->
+      <header class="bg-stone-900 text-white sticky top-0 z-20 shadow-md">
         <div
-          id="ordersList"
-          class="grid grid-cols-1 md:grid-cols-2 gap-4"
-        ></div>
-      </section>
+          class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div class="flex items-center gap-3">
+            <h1 class="text-xl font-bold">לוח ניהול למאפייה</h1>
+            <span id="lastUpdate" class="text-xs text-stone-400">טוען...</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              id="soundBtn"
+              onclick="toggleSound()"
+              class="bg-stone-700 hover:bg-stone-600 px-3 py-2 rounded-lg text-sm font-medium transition"
+            >
+              🔇 הפעל צליל
+            </button>
+            <button
+              onclick="loadData(true)"
+              class="bg-amber-600 hover:bg-amber-500 px-3 py-2 rounded-lg text-sm font-medium transition"
+            >
+              🔄 רענן עכשיו
+            </button>
+            <button
+              onclick="logoutAdmin()"
+              class="bg-stone-800 hover:bg-red-700 border border-stone-700 px-3 py-2 rounded-lg text-sm font-medium transition"
+            >
+              יציאה
+            </button>
+          </div>
+        </div>
 
-      <!-- אזור מלאי -->
-      <section id="productsSection" class="hidden">
-        <div
-          id="productsList"
-          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
-        ></div>
-      </section>
-    </main>
+        <!-- טאבים ראשיים -->
+        <div class="max-w-5xl mx-auto px-4 flex border-t border-stone-800">
+          <button
+            id="tabOrders"
+            onclick="switchTab('orders')"
+            class="flex-1 py-3 text-center font-bold border-b-4 border-amber-500 text-amber-400 text-lg"
+          >
+            הזמנות
+          </button>
+          <button
+            id="tabProducts"
+            onclick="switchTab('products')"
+            class="flex-1 py-3 text-center font-bold border-b-4 border-transparent text-stone-400 hover:text-white text-lg"
+          >
+            מלאי ותפריט
+          </button>
+        </div>
+      </header>
+
+      <main class="max-w-5xl mx-auto px-4 mt-5">
+        <!-- אזור הזמנות -->
+        <section id="ordersSection">
+          <!-- סינון סטטוס -->
+          <div class="flex flex-wrap gap-2 mb-5">
+            <button
+              onclick="setFilter('חדש')"
+              data-filter="חדש"
+              class="filter-btn bg-stone-900 text-white px-4 py-2.5 rounded-xl font-bold text-base shadow-sm"
+            >
+              חדש
+            </button>
+            <button
+              onclick="setFilter('בהכנה')"
+              data-filter="בהכנה"
+              class="filter-btn bg-white text-stone-700 px-4 py-2.5 rounded-xl font-bold text-base shadow-sm border"
+            >
+              בהכנה
+            </button>
+            <button
+              onclick="setFilter('מוכן לאיסוף')"
+              data-filter="מוכן לאיסוף"
+              class="filter-btn bg-white text-stone-700 px-4 py-2.5 rounded-xl font-bold text-base shadow-sm border"
+            >
+              מוכן לאיסוף
+            </button>
+            <button
+              onclick="setFilter('נמסר')"
+              data-filter="נמסר"
+              class="filter-btn bg-white text-stone-700 px-4 py-2.5 rounded-xl font-bold text-base shadow-sm border"
+            >
+              נמסר
+            </button>
+            <button
+              onclick="setFilter('הכל')"
+              data-filter="הכל"
+              class="filter-btn bg-white text-stone-700 px-4 py-2.5 rounded-xl font-bold text-base shadow-sm border"
+            >
+              הכל
+            </button>
+            <button
+              onclick="setFilter('מבוטל')"
+              data-filter="מבוטל"
+              class="filter-btn bg-white text-stone-700 px-4 py-2.5 rounded-xl font-bold text-base shadow-sm border"
+            >
+              ביטולים
+            </button>
+          </div>
+
+          <div
+            id="ordersList"
+            class="grid grid-cols-1 md:grid-cols-2 gap-4"
+          ></div>
+        </section>
+
+        <!-- אזור מלאי -->
+        <section id="productsSection" class="hidden">
+          <div
+            id="productsList"
+            class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+          ></div>
+        </section>
+      </main>
+    </div>
 
     <script>
-      // ====== הדבק כאן את ה-URL מ-Google Apps Script ======
-      const SCRIPT_URL =
-        "https://script.google.com/macros/s/AKfycbyHhHpwidQsOhh1BoweJvkYUoiJncyT27m3FPyN25L_wJZWCzOtwkAIfRiaabsEkVCw/exec";
-      // =====================================================
+      const API_ORDERS = "/api/admin/orders";
+      const API_LOGIN = "/api/admin/login";
+      const API_LOGOUT = "/api/admin/logout";
 
       let allOrders = [];
       let allProducts = [];
@@ -148,8 +208,6 @@
       let pollTimer = null;
       let isLoading = false;
 
-      const STATUSES = ["חדש", "בהכנה", "מוכן לאיסוף", "נמסר", "מבוטל"];
-
       function escapeHtml(str) {
         return String(str ?? "")
           .replace(/&/g, "&amp;")
@@ -158,6 +216,20 @@
           .replace(/"/g, "&quot;")
           .replace(/'/g, "&#39;");
       }
+
+      function showLoginScreen(errorText = "") {
+        clearTimeout(pollTimer);
+        document.getElementById("adminApp").classList.add("hidden");
+        document.getElementById("loginScreen").classList.remove("hidden");
+        document.getElementById("loginError").textContent = errorText;
+      }
+
+      function showAdminApp() {
+        document.getElementById("loginScreen").classList.add("hidden");
+        document.getElementById("adminApp").classList.remove("hidden");
+        document.getElementById("loginError").textContent = "";
+      }
+
       async function cancelOrder(orderNumber) {
         const ok = confirm(
           `לבטל את הזמנה #${orderNumber}? ההזמנה תישמר בגיליון ותעבור ללשונית ביטולים.`,
@@ -165,6 +237,7 @@
         if (!ok) return;
         await updateStatus(orderNumber, "מבוטל");
       }
+
       function formatDeliveryMethod(method) {
         const key = String(method || "")
           .trim()
@@ -246,41 +319,28 @@
         pollTimer = setTimeout(() => loadData(false), delayMs);
       }
 
-      function loadData(manual = false) {
-        if (!SCRIPT_URL || SCRIPT_URL.includes("PASTE_YOUR_WEB_APP_URL")) {
-          document.getElementById("configWarning").classList.remove("hidden");
-          document.getElementById("lastUpdate").textContent = "ממתין ל-URL";
-          return;
-        }
-
+      async function loadData(manual = false) {
         if (isLoading && !manual) return;
         isLoading = true;
 
-        const cbName =
-          "__gasCb_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
-        const script = document.createElement("script");
-        let settled = false;
+        try {
+          const res = await fetch(`${API_ORDERS}?t=${Date.now()}`, {
+            credentials: "include",
+            cache: "no-store",
+          });
 
-        const timeout = setTimeout(() => {
-          if (settled) return;
-          settled = true;
-          cleanup();
-          isLoading = false;
-          document.getElementById("lastUpdate").textContent = "שגיאה: Timeout";
-          scheduleNextPoll(30000);
-        }, 12000);
+          if (res.status === 401) {
+            isLoading = false;
+            showLoginScreen();
+            return;
+          }
 
-        function cleanup() {
-          clearTimeout(timeout);
-          delete window[cbName];
-          script.remove();
-        }
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
 
-        window[cbName] = (data) => {
-          if (settled) return;
-          settled = true;
-          cleanup();
-          isLoading = false;
+          const data = await res.json();
+          showAdminApp();
 
           allOrders = (data.orders || []).reverse();
           allProducts = data.products || [];
@@ -306,21 +366,14 @@
           renderOrders();
           renderProducts();
           scheduleNextPoll(20000);
-        };
-
-        script.onerror = () => {
-          if (settled) return;
-          settled = true;
-          cleanup();
-          isLoading = false;
-          document.getElementById("lastUpdate").textContent =
-            "שגיאה בטעינה (JSONP)";
+        } catch (err) {
+          console.error("שגיאה בטעינה:", err);
+          const el = document.getElementById("lastUpdate");
+          if (el) el.textContent = "שגיאה בטעינה";
           scheduleNextPoll(30000);
-        };
-
-        const sep = SCRIPT_URL.includes("?") ? "&" : "?";
-        script.src = `${SCRIPT_URL}${sep}callback=${encodeURIComponent(cbName)}&t=${Date.now()}`;
-        document.body.appendChild(script);
+        } finally {
+          isLoading = false;
+        }
       }
 
       function renderOrders() {
@@ -410,6 +463,7 @@
           })
           .join("");
       }
+
       function renderProducts() {
         const container = document.getElementById("productsList");
         if (allProducts.length === 0) {
@@ -448,6 +502,20 @@
           .join("");
       }
 
+      async function postAdminAction(payload) {
+        const res = await fetch(API_ORDERS, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(payload),
+        });
+        if (res.status === 401) {
+          showLoginScreen("הסשן פג, התחבר מחדש.");
+          return false;
+        }
+        return res.ok;
+      }
+
       async function updateStatus(orderNumber, newStatus) {
         const order = allOrders.find(
           (o) => String(o.orderNumber) === String(orderNumber),
@@ -456,15 +524,10 @@
         renderOrders();
 
         try {
-          await fetch(SCRIPT_URL, {
-            method: "POST",
-            mode: "no-cors",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({
-              action: "updateOrderStatus",
-              orderNumber,
-              status: newStatus,
-            }),
+          await postAdminAction({
+            action: "updateOrderStatus",
+            orderNumber,
+            status: newStatus,
           });
         } catch (err) {
           console.error("שגיאה בעדכון סטטוס:", err);
@@ -477,20 +540,64 @@
         renderProducts();
 
         try {
-          await fetch(SCRIPT_URL, {
-            method: "POST",
-            mode: "no-cors",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({
-              action: "toggleProductAvailability",
-              id,
-              available: nextAvailable,
-            }),
+          await postAdminAction({
+            action: "toggleProductAvailability",
+            id,
+            available: nextAvailable,
           });
         } catch (err) {
           console.error("שגיאה בעדכון זמינות:", err);
         }
       }
+
+      async function logoutAdmin() {
+        try {
+          await fetch(API_LOGOUT, {
+            method: "POST",
+            credentials: "include",
+          });
+        } finally {
+          allOrders = [];
+          allProducts = [];
+          knownOrderNumbers.clear();
+          isFirstLoad = true;
+          showLoginScreen();
+        }
+      }
+
+      document
+        .getElementById("loginForm")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const btn = document.getElementById("loginBtn");
+          const errorEl = document.getElementById("loginError");
+          errorEl.textContent = "";
+          btn.disabled = true;
+
+          try {
+            const username = document.getElementById("loginUser").value.trim();
+            const password = document.getElementById("loginPass").value;
+
+            const res = await fetch(API_LOGIN, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({ username, password }),
+            });
+
+            if (!res.ok) {
+              errorEl.textContent = "שם משתמש או סיסמה שגויים";
+              return;
+            }
+
+            document.getElementById("loginPass").value = "";
+            await loadData(true);
+          } catch {
+            errorEl.textContent = "שגיאת תקשורת בהתחברות";
+          } finally {
+            btn.disabled = false;
+          }
+        });
 
       loadData(true);
     </script>
