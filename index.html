@@ -396,10 +396,21 @@
               בחרו מאפים טריים להזמנה
             </h2>
           </div>
-          <p class="text-cocoa text-sm max-w-md">
-            הוסיפו פריטים לסל, בחרו משלוח עד הבית או איסוף עצמי ושלחו את ההזמנה
-            ישירות למאפייה.
-          </p>
+          <div class="flex flex-col sm:items-end gap-2">
+            <p class="text-cocoa text-sm max-w-md">
+              הוסיפו פריטים לסל, בחרו משלוח עד הבית או איסוף עצמי ושלחו את
+              ההזמנה ישירות למאפייה.
+            </p>
+            <button
+              type="button"
+              id="refresh-menu-btn"
+              onclick="loadMenuFromApi({ forceRender: true })"
+              class="inline-flex items-center gap-1.5 text-xs font-semibold text-espresso bg-white hover:bg-parchment border border-espresso/15 px-3.5 py-1.5 rounded-full transition-colors"
+            >
+              <span>רענן תפריט</span>
+              <span id="menu-sync-label" class="text-cocoa/70"></span>
+            </button>
+          </div>
         </div>
 
         <div
@@ -577,6 +588,11 @@
       </div>
 
       <div class="flex-1 overflow-y-auto p-5 space-y-6">
+        <div
+          id="cart-notice"
+          class="hidden rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950"
+        ></div>
+
         <div id="cart-items-container" class="space-y-3"></div>
 
         <div
@@ -815,206 +831,20 @@
     </div>
 
     <script>
-      const AVAILABILITY_API_URL = "/api/availability";
+      const MENU_API_URL = "/api/menu";
+      const MENU_POLL_INTERVAL_MS = 5 * 60 * 1000;
       const DELIVERY_FEE = 20;
       const BAKERY_NAME = "מאפיית השלום";
 
-      const CATEGORIES = [
-        { id: "all", label: "הכל" },
-        { id: "breads", label: "לחמי מחמצת" },
-        { id: "pastries", label: "מאפי בוקר ומתוקים" },
-        { id: "savory", label: "פוקאצ'ות ומלוחים" },
-        { id: "cakes", label: "עוגות וקונדיטוריה" },
-      ];
-
-      const PRODUCTS = [
-        {
-          id: 1,
-          name: "לחם כפרי מחמצת קלאסי",
-          category: "breads",
-          price: 28,
-          available: true,
-          tag: "הכי נמכר",
-          description:
-            "כיכר גדולה ומאוזנת מקמח חיטה לבן ומלא, קרום שחום ופריך ופנים אוורירי.",
-          image:
-            "https://images.unsplash.com/photo-1585478259715-876acc5be8eb?auto=format&fit=crop&w=800&q=80",
-        },
-        {
-          id: 2,
-          name: "לחם כוסמין מלא ואגוזים",
-          category: "breads",
-          price: 34,
-          available: true,
-          tag: "טבעוני",
-          description:
-            "100% קמח כוסמין מלא עם אגוזי מלך קלויים ונגיעת דבש טבעי.",
-          image:
-            "https://images.unsplash.com/photo-1549931319-a545dcf3bc73?auto=format&fit=crop&w=800&q=80",
-        },
-        {
-          id: 3,
-          name: "חלת בריוש לשבת",
-          category: "breads",
-          price: 32,
-          available: true,
-          tag: "חגיגי",
-          description: "חלה קלועה רכה, עשירה וזהובה בציפוי שומשום ופרג קלוי.",
-          image:
-            "https://images.unsplash.com/photo-1608198093002-ad4e005484ec?auto=format&fit=crop&w=800&q=80",
-        },
-        {
-          id: 4,
-          name: "קרואסון חמאה צרפתי",
-          category: "pastries",
-          price: 16,
-          available: true,
-          tag: "הכי נמכר",
-          description:
-            "בצק עלים מדופדף בקפידה עם חמאה צרפתית משובחת, פריך מבחוץ ונמס בפה.",
-          image:
-            "https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=800&q=80",
-        },
-        {
-          id: 5,
-          name: "רוגלך שוקולד בלגי",
-          category: "pastries",
-          price: 12,
-          available: true,
-          tag: "",
-          description:
-            "רוגלך חם ונימוח במילוי נדיב של גנאש שוקולד מריר בלגי וסירופ סוכר.",
-          image:
-            "https://images.unsplash.com/photo-1509365465985-25d11c17e812?auto=format&fit=crop&w=800&q=80",
-        },
-        {
-          id: 6,
-          name: "מאפה קינמון אישי",
-          category: "pastries",
-          price: 18,
-          available: true,
-          tag: "חדש",
-          description:
-            "שבלול שמרים רך במילוי קינמון סרי לנקה, סוכר חום וזיגוג עדין.",
-          image:
-            "https://images.unsplash.com/photo-1509365465985-25d11c17e812?auto=format&fit=crop&w=800&q=80",
-        },
-        {
-          id: 7,
-          name: "פוקאצ'ה רוזמרין ומלח גס",
-          category: "savory",
-          price: 26,
-          available: true,
-          tag: "מהטאבון",
-          description:
-            "פוקאצ'ה איטלקית גבוהה ואוורירית עם שמן זית כתית מעולה, רוזמרין טרי ומלח ים.",
-          image:
-            "https://images.unsplash.com/photo-1619535860434-ba1d8fa12536?auto=format&fit=crop&w=800&q=80",
-        },
-        {
-          id: 8,
-          name: "בורקס פילאס תרד וגבינות",
-          category: "savory",
-          price: 22,
-          available: true,
-          tag: "מהטאבון",
-          description: "מאפה פריך וממולא בתרד טרי, גבינת פטה וריקוטה עדינה.",
-          image:
-            "https://images.unsplash.com/photo-1517433670267-08bbd4be890f?auto=format&fit=crop&w=800&q=80",
-        },
-        {
-          id: 9,
-          name: "לחם זיתים ותימין",
-          category: "savory",
-          price: 30,
-          available: true,
-          tag: "טבעוני",
-          description:
-            "כיכר מחמצת עשירה בזיתי קלמטה מובחרים ועלי תימין ריחניים.",
-          image:
-            "https://images.unsplash.com/photo-1586444248902-2f64eddc13df?auto=format&fit=crop&w=800&q=80",
-        },
-        {
-          id: 10,
-          name: "עוגת שמרים שוקולד (פס)",
-          category: "cakes",
-          price: 48,
-          available: true,
-          tag: "הכי נמכר",
-          description:
-            "עוגת שמרים עשירה ורכה במילוי שוקולד אגוזים וקראמבל פריך מעל.",
-          image:
-            "https://images.unsplash.com/photo-1606890737304-57a1ca8a5b62?auto=format&fit=crop&w=800&q=80",
-        },
-        {
-          id: 11,
-          name: "עוגת גבינה באסקית",
-          category: "cakes",
-          price: 115,
-          available: true,
-          tag: "פרימיום",
-          description: "אפויה בחום גבוה לקבלת קרום מקורמל ומרכז קרמי ונמס בפה.",
-          image:
-            "https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=800&q=80",
-        },
-        {
-          id: 12,
-          name: "טארט לימון ומרנג",
-          category: "cakes",
-          price: 26,
-          available: true,
-          tag: "אישי",
-          description: "בצק פריך שקדים, קרם לימון מרענן ונגיעות מרנג חרוך.",
-          image:
-            "https://images.unsplash.com/photo-1519915028121-7d3463d20b13?auto=format&fit=crop&w=800&q=80",
-        },
-      ];
-
+      let categories = [{ id: "all", label: "הכל" }];
+      let products = [];
       let activeCategory = "all";
       let cart = JSON.parse(localStorage.getItem("shalom_bakery_cart") || "{}");
       let deliveryMethod = "delivery";
       let isSubmitting = false;
-
-      function removeUnavailableItemsFromCart() {
-        let changed = false;
-        Object.keys(cart).forEach((id) => {
-          const product = PRODUCTS.find((p) => String(p.id) === String(id));
-          if (!product || product.available === false) {
-            delete cart[id];
-            changed = true;
-          }
-        });
-        if (changed) {
-          localStorage.setItem("shalom_bakery_cart", JSON.stringify(cart));
-          updateCartUI();
-        }
-      }
-
-      async function loadAvailabilityFromApi() {
-        try {
-          const res = await fetch(AVAILABILITY_API_URL, { cache: "no-store" });
-          if (!res.ok) return;
-          const data = await res.json();
-          const items = Array.isArray(data.products) ? data.products : [];
-          if (items.length === 0) return;
-
-          const availabilityMap = new Map(
-            items.map((p) => [String(p.id), Boolean(p.available)]),
-          );
-
-          PRODUCTS.forEach((product) => {
-            const key = String(product.id);
-            if (availabilityMap.has(key)) {
-              product.available = availabilityMap.get(key);
-            }
-          });
-
-          removeUnavailableItemsFromCart();
-          renderProducts();
-        } catch (err) {
-          console.warn("לא ניתן לעדכן זמינות חיה מ-/api/availability:", err);
-        }
-      }
+      let isLoadingMenu = false;
+      let hasLoadedMenuOnce = false;
+      let menuPollTimer = null;
 
       function escapeHtml(str) {
         return String(str ?? "")
@@ -1023,6 +853,31 @@
           .replace(/>/g, "&gt;")
           .replace(/"/g, "&quot;")
           .replace(/'/g, "&#39;");
+      }
+
+      function sanitizeImageUrl(url, fallbackText) {
+        const raw = String(url ?? "").trim();
+        try {
+          const parsed = new URL(raw);
+          if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+            return parsed.href;
+          }
+        } catch {
+          // fallback below
+        }
+        return `https://placehold.co/800x600/F3ECE1/3E2723?text=${encodeURIComponent(fallbackText || "מאפיית השלום")}`;
+      }
+
+      function showCartNotice(message) {
+        const noticeEl = document.getElementById("cart-notice");
+        if (!noticeEl) return;
+        if (!message) {
+          noticeEl.textContent = "";
+          noticeEl.classList.add("hidden");
+          return;
+        }
+        noticeEl.textContent = message;
+        noticeEl.classList.remove("hidden");
       }
 
       function formatIls(amount) {
@@ -1204,36 +1059,192 @@
         }
       }
 
+      function renderMenuLoading() {
+        const grid = document.getElementById("products-grid");
+        grid.innerHTML = Array.from({ length: 6 })
+          .map(
+            () => `
+            <div class="bg-white rounded-3xl overflow-hidden shadow-warm border border-espresso/5 animate-pulse">
+              <div class="h-56 bg-parchment"></div>
+              <div class="p-6 space-y-3">
+                <div class="h-6 bg-parchment rounded w-2/3"></div>
+                <div class="h-4 bg-parchment rounded w-full"></div>
+                <div class="h-11 bg-parchment rounded-2xl w-full mt-4"></div>
+              </div>
+            </div>
+          `,
+          )
+          .join("");
+      }
+
+      function renderMenuError(message) {
+        const grid = document.getElementById("products-grid");
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-3xl p-10 text-center border border-espresso/10 shadow-warm space-y-4">
+            <p class="font-display font-bold text-2xl text-espresso">לא הצלחנו לטעון את התפריט</p>
+            <p class="text-sm text-cocoa">${escapeHtml(message || "נסו לרענן שוב בעוד רגע.")}</p>
+            <button type="button" onclick="loadMenuFromApi({ forceRender: true })"
+                    class="inline-flex items-center justify-center bg-espresso hover:bg-terracotta text-linen font-semibold px-6 py-3 rounded-2xl transition-colors">
+              נסה שוב
+            </button>
+          </div>
+        `;
+      }
+
+      function syncCartWithLoadedMenu() {
+        const removedNames = [];
+        Object.keys(cart).forEach((id) => {
+          const product = products.find((p) => String(p.id) === String(id));
+          if (!product) {
+            delete cart[id];
+            return;
+          }
+          if (product.available === false) {
+            removedNames.push(product.name || `פריט #${id}`);
+            delete cart[id];
+          }
+        });
+
+        localStorage.setItem("shalom_bakery_cart", JSON.stringify(cart));
+        if (removedNames.length > 0) {
+          showCartNotice(
+            `הפריטים הבאים אזלו להיום והוסרו מהסל: ${removedNames.join(", ")}`,
+          );
+        }
+        updateCartUI();
+      }
+
+      async function loadMenuFromApi({ forceRender = false } = {}) {
+        if (isLoadingMenu) return;
+        isLoadingMenu = true;
+
+        const btn = document.getElementById("refresh-menu-btn");
+        if (btn) btn.disabled = true;
+
+        if (!hasLoadedMenuOnce) {
+          renderMenuLoading();
+        }
+
+        try {
+          const res = await fetch(MENU_API_URL, { cache: "no-store" });
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          const nextProducts = Array.isArray(data.products)
+            ? data.products
+            : [];
+          const nextCategories = Array.isArray(data.categories)
+            ? data.categories
+            : [];
+
+          const prevSignature = JSON.stringify({
+            categories,
+            products: products.map((p) => [p.id, p.price, p.available, p.name]),
+          });
+
+          products = nextProducts;
+          categories =
+            nextCategories.length > 0
+              ? nextCategories
+              : [{ id: "all", label: "הכל" }];
+
+          if (
+            !categories.some((c) => String(c.id) === String(activeCategory))
+          ) {
+            activeCategory = "all";
+          }
+
+          const nextSignature = JSON.stringify({
+            categories,
+            products: products.map((p) => [p.id, p.price, p.available, p.name]),
+          });
+
+          hasLoadedMenuOnce = true;
+          syncCartWithLoadedMenu();
+
+          if (forceRender || prevSignature !== nextSignature) {
+            renderCategoryTabs();
+            renderProducts();
+          }
+
+          const syncLabel = document.getElementById("menu-sync-label");
+          if (syncLabel) {
+            const timeStr = new Date().toLocaleTimeString("he-IL", {
+              hour: "2-digit",
+              minute: "2-digit",
+            });
+            syncLabel.textContent = `· עודכן ${timeStr}`;
+          }
+        } catch (err) {
+          console.warn("שגיאה בטעינת תפריט מ-/api/menu:", err);
+          if (!hasLoadedMenuOnce) {
+            renderMenuError("השרת אינו זמין כרגע. ניתן לנסות לרענן שוב.");
+          }
+        } finally {
+          isLoadingMenu = false;
+          if (btn) btn.disabled = false;
+        }
+      }
+
+      function startMenuPolling() {
+        stopMenuPolling();
+        menuPollTimer = setInterval(() => {
+          if (document.visibilityState === "visible") {
+            loadMenuFromApi();
+          }
+        }, MENU_POLL_INTERVAL_MS);
+      }
+
+      function stopMenuPolling() {
+        if (menuPollTimer !== null) {
+          clearInterval(menuPollTimer);
+          menuPollTimer = null;
+        }
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          loadMenuFromApi();
+          startMenuPolling();
+        } else {
+          stopMenuPolling();
+        }
+      });
+
       document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("year").textContent = new Date().getFullYear();
         renderCategoryTabs();
-        renderProducts();
         updateDeliveryButtons();
         updateCartUI();
         updateStoreStatus();
         setInterval(updateStoreStatus, 60000);
-        loadAvailabilityFromApi();
+        loadMenuFromApi({ forceRender: true });
+        startMenuPolling();
       });
 
       function renderCategoryTabs() {
         const container = document.getElementById("category-tabs");
-        container.innerHTML = CATEGORIES.map((cat) => {
-          const isActive = cat.id === activeCategory;
-          return `
-            <button onclick="setCategory('${cat.id}')"
-                    class="whitespace-nowrap px-5 py-2.5 rounded-full text-sm font-semibold transition-all ${
-                      isActive
-                        ? "bg-espresso text-linen shadow-warm"
-                        : "bg-white text-cocoa border border-espresso/10 hover:border-wheat hover:text-espresso"
-                    }">
-              ${cat.label}
-            </button>
-          `;
-        }).join("");
+        container.innerHTML = categories
+          .map((cat) => {
+            const catId = String(cat.id);
+            const isActive = catId === String(activeCategory);
+            return `
+              <button type="button" onclick="setCategory('${escapeHtml(catId)}')"
+                      class="whitespace-nowrap px-5 py-2.5 rounded-full text-sm font-semibold transition-all ${
+                        isActive
+                          ? "bg-espresso text-linen shadow-warm"
+                          : "bg-white text-cocoa border border-espresso/10 hover:border-wheat hover:text-espresso"
+                      }">
+                ${escapeHtml(cat.label)}
+              </button>
+            `;
+          })
+          .join("");
       }
 
       function setCategory(catId) {
-        activeCategory = catId;
+        activeCategory = String(catId);
         renderCategoryTabs();
         renderProducts();
       }
@@ -1242,22 +1253,31 @@
         const grid = document.getElementById("products-grid");
         const filtered =
           activeCategory === "all"
-            ? PRODUCTS
-            : PRODUCTS.filter((p) => p.category === activeCategory);
+            ? products
+            : products.filter(
+                (p) => String(p.category) === String(activeCategory),
+              );
+
+        if (filtered.length === 0) {
+          grid.innerHTML = `<div class="col-span-full text-center py-12 text-cocoa bg-white rounded-3xl border border-espresso/10">אין פריטים בקטגוריה זו כרגע.</div>`;
+          return;
+        }
 
         grid.innerHTML = filtered
           .map((product) => {
             const isAvailable = product.available !== false;
-            const qty = isAvailable ? cart[product.id] || 0 : 0;
+            const qty = isAvailable ? cart[String(product.id)] || 0 : 0;
+            const imgSrc = sanitizeImageUrl(product.image, product.name);
+            const idLiteral = JSON.stringify(String(product.id));
 
             return `
               <article data-product-id="${escapeHtml(product.id)}" class="bg-white rounded-3xl overflow-hidden shadow-warm border border-espresso/5 flex flex-col transition-all duration-300 group ${
                 isAvailable ? "hover:shadow-warmHover" : "opacity-75"
               }">
                 <div class="relative h-56 overflow-hidden bg-parchment">
-                  <img src="${product.image}" alt="${product.name}"
+                  <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(product.name)}"
                        loading="lazy"
-                       onerror="this.src='https://placehold.co/800x600/F3ECE1/3E2723?text=${encodeURIComponent(product.name)}'"
+                       onerror="this.src='https://placehold.co/800x600/F3ECE1/3E2723?text=${encodeURIComponent(String(product.name || "מאפיית השלום"))}'"
                        class="w-full h-full object-cover transition-transform duration-500 ${
                          isAvailable
                            ? "group-hover:scale-105"
@@ -1273,7 +1293,7 @@
                       : product.tag
                         ? `
                     <span data-availability-badge class="absolute top-3 right-3 bg-linen/95 backdrop-blur-sm text-espresso text-xs font-bold px-3 py-1 rounded-full shadow-sm">
-                      ${product.tag}
+                      ${escapeHtml(product.tag)}
                     </span>
                   `
                         : ""
@@ -1281,23 +1301,23 @@
                 </div>
                 <div class="p-6 flex-1 flex flex-col">
                   <div class="flex items-start justify-between gap-3 mb-2">
-                    <h3 class="font-display font-bold text-xl text-espresso leading-snug">${product.name}</h3>
+                    <h3 class="font-display font-bold text-xl text-espresso leading-snug">${escapeHtml(product.name)}</h3>
                     <span class="font-bold text-lg shrink-0 ${
                       isAvailable ? "text-wheat" : "text-cocoa/50 line-through"
-                    }">₪${product.price}</span>
+                    }">₪${Number(product.price) || 0}</span>
                   </div>
-                  <p class="text-cocoa text-sm leading-relaxed mb-6 flex-1">${product.description}</p>
+                  <p class="text-cocoa text-sm leading-relaxed mb-6 flex-1">${escapeHtml(product.description)}</p>
                   ${
                     !isAvailable
                       ? `
-                    <button disabled data-order-btn
+                    <button type="button" disabled data-order-btn
                             class="w-full inline-flex items-center justify-center bg-parchment/70 text-cocoa/60 font-semibold py-3 rounded-2xl cursor-not-allowed">
                       <span>אזל מהמלאי להיום</span>
                     </button>
                   `
                       : qty === 0
                         ? `
-                    <button data-order-btn onclick="changeQuantity(${product.id}, 1)"
+                    <button type="button" data-order-btn onclick='changeQuantity(${idLiteral}, 1)'
                             class="w-full inline-flex items-center justify-center gap-2 bg-parchment hover:bg-espresso text-espresso hover:text-linen font-semibold py-3 rounded-2xl transition-colors active:scale-[0.98]">
                       <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
@@ -1307,9 +1327,9 @@
                   `
                         : `
                     <div class="flex items-center justify-between bg-espresso text-linen rounded-2xl p-1.5">
-                      <button onclick="changeQuantity(${product.id}, 1)" class="w-10 h-10 rounded-xl bg-linen/15 hover:bg-linen/25 flex items-center justify-center font-bold text-lg transition-colors" aria-label="הוסף אחד">+</button>
+                      <button type="button" onclick='changeQuantity(${idLiteral}, 1)' class="w-10 h-10 rounded-xl bg-linen/15 hover:bg-linen/25 flex items-center justify-center font-bold text-lg transition-colors" aria-label="הוסף אחד">+</button>
                       <span class="font-bold text-base">${qty} בסל</span>
-                      <button onclick="changeQuantity(${product.id}, -1)" class="w-10 h-10 rounded-xl bg-linen/15 hover:bg-linen/25 flex items-center justify-center font-bold text-lg transition-colors" aria-label="הסר אחד">−</button>
+                      <button type="button" onclick='changeQuantity(${idLiteral}, -1)' class="w-10 h-10 rounded-xl bg-linen/15 hover:bg-linen/25 flex items-center justify-center font-bold text-lg transition-colors" aria-label="הסר אחד">−</button>
                     </div>
                   `
                   }
@@ -1321,27 +1341,28 @@
       }
 
       function changeQuantity(productId, delta) {
-        const product = PRODUCTS.find(
-          (p) => Number(p.id) === Number(productId),
-        );
+        const key = String(productId);
+        const product = products.find((p) => String(p.id) === key);
         if (delta > 0 && product && product.available === false) {
           return;
         }
 
-        const current = cart[productId] || 0;
+        const current = cart[key] || 0;
         const next = current + delta;
         if (next <= 0) {
-          delete cart[productId];
+          delete cart[key];
         } else {
-          cart[productId] = next;
+          cart[key] = next;
         }
+        showCartNotice("");
         localStorage.setItem("shalom_bakery_cart", JSON.stringify(cart));
         renderProducts();
         updateCartUI();
       }
 
       function removeItem(productId) {
-        delete cart[productId];
+        delete cart[String(productId)];
+        showCartNotice("");
         localStorage.setItem("shalom_bakery_cart", JSON.stringify(cart));
         renderProducts();
         updateCartUI();
@@ -1352,9 +1373,10 @@
         let subtotal = 0;
         const items = Object.entries(cart)
           .map(([id, qty]) => {
-            const product = PRODUCTS.find((p) => p.id === Number(id));
-            if (!product) return null;
-            const lineTotal = product.price * qty;
+            const product = products.find((p) => String(p.id) === String(id));
+            if (!product || product.available === false) return null;
+            const unitPrice = Number(product.price) || 0;
+            const lineTotal = unitPrice * qty;
             totalCount += qty;
             subtotal += lineTotal;
             return { product, qty, lineTotal };
@@ -1399,27 +1421,29 @@
           footer.classList.add("hidden");
         } else {
           container.innerHTML = items
-            .map(
-              ({ product, qty, lineTotal }) => `
+            .map(({ product, qty, lineTotal }) => {
+              const idLiteral = JSON.stringify(String(product.id));
+              const imgSrc = sanitizeImageUrl(product.image, product.name);
+              return `
               <div class="flex items-center gap-3 bg-white p-3 rounded-2xl border border-espresso/5 shadow-xs">
-                <img src="${product.image}" alt="${product.name}" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-parchment">
+                <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(product.name)}" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-parchment">
                 <div class="flex-1 min-w-0">
-                  <h4 class="font-semibold text-sm text-espresso truncate">${product.name}</h4>
+                  <h4 class="font-semibold text-sm text-espresso truncate">${escapeHtml(product.name)}</h4>
                   <p class="text-xs text-wheat font-bold mt-0.5">₪${lineTotal}</p>
                   <div class="flex items-center gap-2 mt-2">
-                    <button onclick="changeQuantity(${product.id}, 1)" class="w-7 h-7 rounded-lg bg-parchment hover:bg-espresso hover:text-white text-espresso font-bold text-sm transition-colors">+</button>
+                    <button type="button" onclick='changeQuantity(${idLiteral}, 1)' class="w-7 h-7 rounded-lg bg-parchment hover:bg-espresso hover:text-white text-espresso font-bold text-sm transition-colors">+</button>
                     <span class="text-xs font-bold w-5 text-center">${qty}</span>
-                    <button onclick="changeQuantity(${product.id}, -1)" class="w-7 h-7 rounded-lg bg-parchment hover:bg-espresso hover:text-white text-espresso font-bold text-sm transition-colors">−</button>
+                    <button type="button" onclick='changeQuantity(${idLiteral}, -1)' class="w-7 h-7 rounded-lg bg-parchment hover:bg-espresso hover:text-white text-espresso font-bold text-sm transition-colors">−</button>
                   </div>
                 </div>
-                <button onclick="removeItem(${product.id})" class="p-2 text-cocoa/50 hover:text-red-600 transition-colors" aria-label="הסר פריט">
+                <button type="button" onclick='removeItem(${idLiteral})' class="p-2 text-cocoa/50 hover:text-red-600 transition-colors" aria-label="הסר פריט">
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                   </svg>
                 </button>
               </div>
-            `,
-            )
+            `;
+            })
             .join("");
 
           checkoutForm.classList.remove("hidden");
@@ -1500,6 +1524,46 @@
         errorEl.classList.remove("hidden");
       }
 
+      function handleOutOfStockResponse(result) {
+        const unavailableIds = new Set(
+          (Array.isArray(result.unavailableIds)
+            ? result.unavailableIds
+            : []
+          ).map(String),
+        );
+
+        products.forEach((p) => {
+          if (unavailableIds.has(String(p.id))) {
+            p.available = false;
+          }
+        });
+
+        const removedNames = [];
+        unavailableIds.forEach((id) => {
+          if (cart[id] !== undefined) {
+            const p = products.find((item) => String(item.id) === id);
+            removedNames.push(p?.name || `פריט #${id}`);
+            delete cart[id];
+          }
+        });
+        localStorage.setItem("shalom_bakery_cart", JSON.stringify(cart));
+
+        renderProducts();
+        updateCartUI();
+
+        const msg =
+          removedNames.length > 0
+            ? `הפריטים הבאים אזלו בדיוק עכשיו והוסרו מהסל: ${removedNames.join(", ")}. הסכום עודכן.`
+            : result.error || "חלק מהפריטים בסל אזלו מהמלאי.";
+        showCartNotice(msg);
+
+        const errorEl = document.getElementById("form-error");
+        if (errorEl) {
+          errorEl.textContent = msg;
+          errorEl.classList.remove("hidden");
+        }
+      }
+
       async function submitOrder() {
         if (isSubmitting) return;
 
@@ -1525,6 +1589,13 @@
         }
         errorEl.classList.add("hidden");
 
+        const { items, subtotal, deliveryFee, total } = getCartTotals();
+        if (items.length === 0) {
+          errorEl.textContent = "הסל ריק או שכל הפריטים בו אזלו להיום.";
+          errorEl.classList.remove("hidden");
+          return;
+        }
+
         const now = new Date();
         const orderDate = now.toLocaleDateString("he-IL");
         const orderNumber = generateOrderNumber(now);
@@ -1533,7 +1604,6 @@
           minute: "2-digit",
         });
 
-        const { items, subtotal, deliveryFee, total } = getCartTotals();
         const orderItems = items.map(({ product, qty }) => ({
           id: product.id,
           qty,
@@ -1633,6 +1703,15 @@
           }
 
           if (!res.ok || !result || result.success !== true) {
+            if (result && result.code === "OUT_OF_STOCK") {
+              handleOutOfStockResponse(result);
+              isSubmitting = false;
+              if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "שלח הזמנה";
+              }
+              return;
+            }
             if (result && result.code === "PRICE_MISMATCH") {
               showPriceMismatchError(
                 result.error ||
@@ -1665,6 +1744,7 @@
             if (el) el.disabled = true;
           });
 
+          showCartNotice("");
           document
             .getElementById("cart-items-container")
             .classList.add("hidden");
@@ -1721,6 +1801,7 @@
       function resetOrderAndClose() {
         cart = {};
         localStorage.removeItem("shalom_bakery_cart");
+        showCartNotice("");
         isSubmitting = false;
 
         [
