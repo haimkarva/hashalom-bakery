@@ -4,9 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>מאפיית השלום | לחם מחמצת, מאפי בוקר וקונדיטוריה כפרית</title>
-    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Heebo & Frank Ruhl Libre -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -41,7 +39,6 @@
     </script>
 
     <style>
-      /* עיצוב מותאם וטקסטורה עדינה של נייר כפרי */
       body {
         background-color: #faf6f0;
         color: #3e2723;
@@ -54,7 +51,6 @@
       .font-display {
         font-family: "Frank Ruhl Libre", serif;
       }
-      /* הסתרת פס גלילה בכפתורי קטגוריה במובייל */
       .no-scrollbar::-webkit-scrollbar {
         display: none;
       }
@@ -62,7 +58,6 @@
         -ms-overflow-style: none;
         scrollbar-width: none;
       }
-      /* אנימציית כניסה רכה למודאל ולמגירה */
       @keyframes fadeIn {
         from {
           opacity: 0;
@@ -74,8 +69,6 @@
       .animate-fade-in {
         animation: fadeIn 0.25s ease-out forwards;
       }
-
-      /* הדפסה נקייה של הקבלה בלבד */
       @media print {
         body * {
           visibility: hidden;
@@ -99,7 +92,6 @@
     </style>
   </head>
   <body class="antialiased selection:bg-wheat/20 selection:text-espresso">
-    <!-- באנר סטטוס עליון לרוחב כל הדף -->
     <div
       id="top-status-banner"
       class="w-full text-center py-2 px-4 text-xs sm:text-sm font-semibold transition-colors duration-300"
@@ -109,19 +101,17 @@
         <span id="top-status-text">טוען שעות פתיחה...</span>
       </div>
     </div>
-    <!-- ======================= HEADER / NAVBAR ======================= -->
+
     <header
       class="sticky top-0 z-40 bg-linen/95 backdrop-blur-md border-b border-espresso/10 transition-shadow duration-300"
       id="navbar"
     >
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex items-center justify-between h-20">
-          <!-- לוגו ושם המאפייה -->
           <a href="#" class="flex items-center gap-3 group">
             <div
               class="w-11 h-11 rounded-2xl bg-espresso text-linen flex items-center justify-center shadow-warm group-hover:bg-terracotta transition-colors"
             >
-              <!-- אייקון שיבולת חיטה -->
               <svg
                 class="w-6 h-6"
                 viewBox="0 0 24 24"
@@ -164,7 +154,6 @@
             </div>
           </a>
 
-          <!-- קישורי ניווט (דסקטופ) -->
           <nav
             class="hidden md:flex items-center gap-8 text-base font-medium text-cocoa"
           >
@@ -179,7 +168,6 @@
             >
           </nav>
 
-          <!-- כפתור סל קניות -->
           <div class="flex items-center gap-3">
             <button
               onclick="openCart()"
@@ -210,10 +198,8 @@
       </div>
     </header>
 
-    <!-- ======================= HERO SECTION ======================= -->
     <section class="relative overflow-hidden">
       <div class="relative min-h-[540px] sm:min-h-[600px] flex items-center">
-        <!-- תמונת רקע של מאפייה כפרית -->
         <img
           src="https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=1800&q=85"
           alt="לחמי מחמצת טריים ממאפיית השלום"
@@ -223,7 +209,6 @@
           "
           class="absolute inset-0 w-full h-full object-cover object-center"
         />
-        <!-- שכבת הצללה חמה לקריאות מיטבית -->
         <div
           class="absolute inset-0 bg-gradient-to-l from-espresso/90 via-espresso/75 to-espresso/40"
         ></div>
@@ -280,7 +265,6 @@
       </div>
     </section>
 
-    <!-- ======================= OUR STORY / VALUES ======================= -->
     <section
       id="story"
       class="py-16 sm:py-24 bg-parchment/70 border-y border-espresso/5"
@@ -303,7 +287,6 @@
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
-          <!-- עמוד תווך 1 -->
           <div
             class="bg-white rounded-3xl p-8 shadow-warm border border-espresso/5 text-center hover:-translate-y-1 transition-transform"
           >
@@ -333,7 +316,6 @@
             </p>
           </div>
 
-          <!-- עמוד תווך 2 -->
           <div
             class="bg-white rounded-3xl p-8 shadow-warm border border-espresso/5 text-center hover:-translate-y-1 transition-transform"
           >
@@ -363,7 +345,6 @@
             </p>
           </div>
 
-          <!-- עמוד תווך 3 -->
           <div
             class="bg-white rounded-3xl p-8 shadow-warm border border-espresso/5 text-center hover:-translate-y-1 transition-transform"
           >
@@ -396,7 +377,6 @@
       </div>
     </section>
 
-    <!-- ======================= INTERACTIVE MENU ======================= -->
     <section id="menu" class="py-16 sm:py-24">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div
@@ -409,9 +389,7 @@
             <div
               id="store-status-badge"
               class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold mt-2 transition-colors"
-            >
-              <!-- מתעדכן אוטומטית ע"י JavaScript -->
-            </div>
+            ></div>
             <h2
               class="font-display font-bold text-3xl sm:text-4xl text-espresso mt-2"
             >
@@ -424,25 +402,18 @@
           </p>
         </div>
 
-        <!-- טאבים לסינון קטגוריות -->
         <div
           class="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-4 mb-8"
           id="category-tabs"
-        >
-          <!-- מיוצר דינמית ע"י JavaScript -->
-        </div>
+        ></div>
 
-        <!-- רשת המוצרים -->
         <div
           class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8"
           id="products-grid"
-        >
-          <!-- מיוצר דינמית ע"י JavaScript -->
-        </div>
+        ></div>
       </div>
     </section>
 
-    <!-- ======================= FOOTER / CONTACT ======================= -->
     <footer
       id="contact"
       class="bg-espresso text-linen pt-16 pb-10 rounded-t-[2.5rem]"
@@ -451,7 +422,6 @@
         <div
           class="grid grid-cols-1 md:grid-cols-3 gap-10 pb-12 border-b border-linen/15"
         >
-          <!-- אודות -->
           <div>
             <div class="flex items-center gap-3 mb-4">
               <div
@@ -481,7 +451,6 @@
             </p>
           </div>
 
-          <!-- שעות פתיחה -->
           <div>
             <h4 class="font-display font-bold text-xl mb-4 text-crust">
               שעות פתיחה
@@ -502,7 +471,6 @@
             </ul>
           </div>
 
-          <!-- יצירת קשר ומיקום -->
           <div>
             <h4 class="font-display font-bold text-xl mb-4 text-crust">
               איפה אנחנו
@@ -565,7 +533,6 @@
       </div>
     </footer>
 
-    <!-- ======================= SLIDE-OVER CART DRAWER ======================= -->
     <div
       id="cart-overlay"
       onclick="closeCart()"
@@ -575,7 +542,6 @@
       id="cart-drawer"
       class="fixed top-0 left-0 h-full w-full max-w-md bg-linen z-50 shadow-2xl transform -translate-x-full transition-transform duration-300 ease-in-out flex flex-col"
     >
-      <!-- כותרת המגירה -->
       <div
         class="flex items-center justify-between p-5 border-b border-espresso/10 bg-white"
       >
@@ -610,19 +576,13 @@
         </button>
       </div>
 
-      <!-- תוכן הסל (נגלל) -->
       <div class="flex-1 overflow-y-auto p-5 space-y-6">
-        <!-- רשימת פריטים -->
-        <div id="cart-items-container" class="space-y-3">
-          <!-- מיוצר דינמית -->
-        </div>
+        <div id="cart-items-container" class="space-y-3"></div>
 
-        <!-- פרטי משלוח (מוצגים רק כשיש פריטים) -->
         <div
           id="checkout-form-section"
           class="space-y-5 pt-4 border-t border-espresso/10 hidden"
         >
-          <!-- בחירת משלוח / איסוף עצמי -->
           <div>
             <label class="block text-sm font-semibold text-espresso mb-2.5"
               >אופן קבלת ההזמנה</label
@@ -649,7 +609,6 @@
             </div>
           </div>
 
-          <!-- שדות פרטי לקוח -->
           <div class="space-y-3">
             <div>
               <label
@@ -711,7 +670,6 @@
           ></div>
         </div>
 
-        <!-- מסך אישור הזמנה וקבלה (מופיע רק לאחר אימות הצלחה מול Make ו-Sheets) -->
         <div
           id="order-success"
           class="hidden flex-col py-6 px-2 space-y-5 animate-fade-in"
@@ -738,13 +696,10 @@
             </div>
           </div>
 
-          <!-- תיבת הקבלה המלאה -->
           <div
             id="order-receipt"
             class="rounded-3xl border border-espresso/15 bg-white p-5 text-right text-sm text-espresso shadow-warm space-y-3.5"
-          >
-            <!-- מתמלא דינמית ע"י renderReceipt() -->
-          </div>
+          ></div>
 
           <div class="flex gap-2">
             <button
@@ -765,7 +720,6 @@
         </div>
       </div>
 
-      <!-- תחתית המגירה: סיכום וכפתור שליחה -->
       <div
         id="cart-footer"
         class="p-5 bg-white border-t border-espresso/10 space-y-4 hidden"
@@ -795,7 +749,7 @@
         </button>
       </div>
     </aside>
-    <!-- ======================= ACCESSIBILITY MODAL ======================= -->
+
     <div
       id="accessibility-modal"
       class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-espresso/60 backdrop-blur-xs animate-fade-in"
@@ -859,7 +813,7 @@
         </div>
       </div>
     </div>
-    <!-- ======================= JAVASCRIPT LOGIC ======================= -->
+
     <script>
       const AVAILABILITY_API_URL = "/api/availability";
       const DELIVERY_FEE = 20;
@@ -879,6 +833,7 @@
           name: "לחם כפרי מחמצת קלאסי",
           category: "breads",
           price: 28,
+          available: true,
           tag: "הכי נמכר",
           description:
             "כיכר גדולה ומאוזנת מקמח חיטה לבן ומלא, קרום שחום ופריך ופנים אוורירי.",
@@ -890,6 +845,7 @@
           name: "לחם כוסמין מלא ואגוזים",
           category: "breads",
           price: 34,
+          available: true,
           tag: "טבעוני",
           description:
             "100% קמח כוסמין מלא עם אגוזי מלך קלויים ונגיעת דבש טבעי.",
@@ -901,6 +857,7 @@
           name: "חלת בריוש לשבת",
           category: "breads",
           price: 32,
+          available: true,
           tag: "חגיגי",
           description: "חלה קלועה רכה, עשירה וזהובה בציפוי שומשום ופרג קלוי.",
           image:
@@ -911,6 +868,7 @@
           name: "קרואסון חמאה צרפתי",
           category: "pastries",
           price: 16,
+          available: true,
           tag: "הכי נמכר",
           description:
             "בצק עלים מדופדף בקפידה עם חמאה צרפתית משובחת, פריך מבחוץ ונמס בפה.",
@@ -922,6 +880,7 @@
           name: "רוגלך שוקולד בלגי",
           category: "pastries",
           price: 12,
+          available: true,
           tag: "",
           description:
             "רוגלך חם ונימוח במילוי נדיב של גנאש שוקולד מריר בלגי וסירופ סוכר.",
@@ -933,6 +892,7 @@
           name: "מאפה קינמון אישי",
           category: "pastries",
           price: 18,
+          available: true,
           tag: "חדש",
           description:
             "שבלול שמרים רך במילוי קינמון סרי לנקה, סוכר חום וזיגוג עדין.",
@@ -944,6 +904,7 @@
           name: "פוקאצ'ה רוזמרין ומלח גס",
           category: "savory",
           price: 26,
+          available: true,
           tag: "מהטאבון",
           description:
             "פוקאצ'ה איטלקית גבוהה ואוורירית עם שמן זית כתית מעולה, רוזמרין טרי ומלח ים.",
@@ -955,6 +916,7 @@
           name: "בורקס פילאס תרד וגבינות",
           category: "savory",
           price: 22,
+          available: true,
           tag: "מהטאבון",
           description: "מאפה פריך וממולא בתרד טרי, גבינת פטה וריקוטה עדינה.",
           image:
@@ -965,6 +927,7 @@
           name: "לחם זיתים ותימין",
           category: "savory",
           price: 30,
+          available: true,
           tag: "טבעוני",
           description:
             "כיכר מחמצת עשירה בזיתי קלמטה מובחרים ועלי תימין ריחניים.",
@@ -976,6 +939,7 @@
           name: "עוגת שמרים שוקולד (פס)",
           category: "cakes",
           price: 48,
+          available: true,
           tag: "הכי נמכר",
           description:
             "עוגת שמרים עשירה ורכה במילוי שוקולד אגוזים וקראמבל פריך מעל.",
@@ -987,6 +951,7 @@
           name: "עוגת גבינה באסקית",
           category: "cakes",
           price: 115,
+          available: true,
           tag: "פרימיום",
           description: "אפויה בחום גבוה לקבלת קרום מקורמל ומרכז קרמי ונמס בפה.",
           image:
@@ -997,12 +962,18 @@
           name: "טארט לימון ומרנג",
           category: "cakes",
           price: 26,
+          available: true,
           tag: "אישי",
           description: "בצק פריך שקדים, קרם לימון מרענן ונגיעות מרנג חרוך.",
           image:
             "https://images.unsplash.com/photo-1519915028121-7d3463d20b13?auto=format&fit=crop&w=800&q=80",
         },
       ];
+
+      let activeCategory = "all";
+      let cart = JSON.parse(localStorage.getItem("shalom_bakery_cart") || "{}");
+      let deliveryMethod = "delivery";
+      let isSubmitting = false;
 
       function removeUnavailableItemsFromCart() {
         let changed = false;
@@ -1138,12 +1109,11 @@
           </div>
           <div class="pt-0.5">${rowsHtml}</div>
           <div class="space-y-1.5 pt-2.5 border-t border-dashed border-espresso/20 text-xs">
-            <div class="flex items-center justify-between text-cocoa">
             ${deliveryRowHtml}
-          <div class="flex w-full items-center justify-between text-base font-bold text-espresso pt-2 border-t border-espresso/10">
-           <span>סה״כ</span>
-           <span class="tabular-nums" dir="ltr">${formatIls(r.total)}</span>
-           </div>
+            <div class="flex w-full items-center justify-between text-base font-bold text-espresso pt-2 border-t border-espresso/10">
+              <span>סה״כ</span>
+              <span class="tabular-nums" dir="ltr">${formatIls(r.total)}</span>
+            </div>
           </div>
         `;
       }
@@ -1175,11 +1145,6 @@
         const remaining = formatted.length - maxItems;
         return `${formatted.slice(0, maxItems).join(", ")} + עוד ${remaining}`;
       }
-
-      let activeCategory = "all";
-      let cart = JSON.parse(localStorage.getItem("shalom_bakery_cart") || "{}");
-      let deliveryMethod = "delivery";
-      let isSubmitting = false;
 
       function updateStoreStatus() {
         const banner = document.getElementById("top-status-banner");
@@ -1322,7 +1287,6 @@
                     }">₪${product.price}</span>
                   </div>
                   <p class="text-cocoa text-sm leading-relaxed mb-6 flex-1">${product.description}</p>
-                  
                   ${
                     !isAvailable
                       ? `
@@ -1357,6 +1321,13 @@
       }
 
       function changeQuantity(productId, delta) {
+        const product = PRODUCTS.find(
+          (p) => Number(p.id) === Number(productId),
+        );
+        if (delta > 0 && product && product.available === false) {
+          return;
+        }
+
         const current = cart[productId] || 0;
         const next = current + delta;
         if (next <= 0) {
