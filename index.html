@@ -1467,7 +1467,9 @@
 
         document.getElementById("cart-badge").textContent = totalCount;
         document.getElementById("cart-drawer-count").textContent =
-          `${totalCount} ${totalCount === 1 ? "פריט" : "פריטים"}`;
+          hasBlockedItems && totalCount === 0
+            ? `${blockedItems.length} אזלו`
+            : `${totalCount} ${totalCount === 1 ? "פריט" : "פריטים"}`;
 
         const bannerEl = document.getElementById("out-of-stock-banner");
         const bannerTextEl = document.getElementById(
@@ -1573,13 +1575,8 @@
         document.getElementById("cart-total").textContent = `₪${total}`;
 
         if (submitBtn && !isSubmitting) {
-          if (hasBlockedItems) {
-            submitBtn.disabled = true;
-            submitBtn.textContent = "הסר פריטים שאזלו";
-          } else {
-            submitBtn.disabled = false;
-            submitBtn.textContent = "שלח הזמנה";
-          }
+          submitBtn.disabled = hasBlockedItems;
+          submitBtn.textContent = "שלח הזמנה";
         }
       }
 
@@ -1690,7 +1687,7 @@
         const msg =
           displayNames.length > 0
             ? `הפריטים הבאים אזלו מהמלאי להיום וסומנו בסל: ${displayNames.join(", ")}. הסר אותם כדי להמשיך.`
-            : result.error || "חלק מהפריטים בסל אזלו מהמלאי.";
+            : "חלק מהפריטים בסל אזלו מהמלאי.";
         showCartNotice(msg);
 
         const errorEl = document.getElementById("form-error");
@@ -1716,9 +1713,8 @@
         );
         if (hasBlockedItems) {
           if (errorEl) {
-            errorEl.textContent =
-              "יש להסיר מהסל את הפריטים שסומנו כ-אזל להיום לפני שליחת ההזמנה.";
-            errorEl.classList.remove("hidden");
+            errorEl.textContent = "";
+            errorEl.classList.add("hidden");
           }
           updateCartUI();
           return;
