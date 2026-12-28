@@ -15,10 +15,10 @@
     </style>
   </head>
   <body class="bg-stone-100 text-stone-900 min-h-screen pb-12">
-    <!-- מסך התחברות -->
+    <!-- מסך התחברות (מוסתר עד שיאומת שאין סשן פעיל) -->
     <section
       id="loginScreen"
-      class="min-h-screen flex items-center justify-center px-4"
+      class="hidden min-h-screen flex items-center justify-center px-4"
     >
       <div
         class="w-full max-w-sm bg-white rounded-2xl shadow-md border border-stone-200 p-6"
@@ -75,8 +75,8 @@
       </div>
     </section>
 
-    <!-- לוח ניהול (מוצג רק אחרי אימות) -->
-    <div id="adminApp" class="hidden">
+    <!-- לוח ניהול -->
+    <div id="adminApp">
       <!-- סרגל עליון -->
       <header class="bg-stone-900 text-white sticky top-0 z-20 shadow-md">
         <div
@@ -84,7 +84,9 @@
         >
           <div class="flex items-center gap-3">
             <h1 class="text-xl font-bold">לוח ניהול למאפייה</h1>
-            <span id="lastUpdate" class="text-xs text-stone-400">טוען...</span>
+            <span id="lastUpdate" class="text-xs text-stone-400"
+              >מאמת חיבור...</span
+            >
           </div>
           <div class="flex items-center gap-2">
             <button
@@ -131,7 +133,6 @@
       <main class="max-w-5xl mx-auto px-4 mt-5">
         <!-- אזור הזמנות -->
         <section id="ordersSection">
-          <!-- סינון סטטוס -->
           <div class="flex flex-wrap gap-2 mb-5">
             <button
               onclick="setFilter('חדש')"
@@ -197,6 +198,7 @@
       const API_ORDERS = "/api/admin/orders";
       const API_LOGIN = "/api/admin/login";
       const API_LOGOUT = "/api/admin/logout";
+      const HOME_URL = "/";
 
       let allOrders = [];
       let allProducts = [];
@@ -325,7 +327,7 @@
 
         try {
           const res = await fetch(`${API_ORDERS}?t=${Date.now()}`, {
-            credentials: "include",
+            credentials: "same-origin",
             cache: "no-store",
           });
 
@@ -502,66 +504,78 @@
           .join("");
       }
 
-      async function postAdminAction(payload) {
-        const res = await fetch(API_ORDERS, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify(payload),
-        });
-        if (res.status === 401) {
-          showLoginScreen("הסשן פג, התחבר מחדש.");
-          return false;
-        }
-        return res.ok;
-      }
-
       async function updateStatus(orderNumber, newStatus) {
         const order = allOrders.find(
           (o) => String(o.orderNumber) === String(orderNumber),
         );
+        const prevStatus = order ? order.status : null;
         if (order) order.status = newStatus;
         renderOrders();
 
         try {
-          await postAdminAction({
-            action: "updateOrderStatus",
-            orderNumber,
-            status: newStatus,
+          const res = await fetch(API_ORDERS, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ orderNumber, status: newStatus }),
           });
+          if (res.status === 401) {
+            showLoginScreen("הסשן פג, התחבר מחדש.");
+            return;
+          }
+          if (!res.ok) {
+            if (order && prevStatus !== null) order.status = prevStatus;
+            renderOrders();
+          }
         } catch (err) {
           console.error("שגיאה בעדכון סטטוס:", err);
+          if (order && prevStatus !== null) order.status = prevStatus;
+          renderOrders();
         }
       }
 
       async function toggleAvailability(id, nextAvailable) {
         const product = allProducts.find((p) => String(p.id) === String(id));
-        if (product) product.available = nextAvailable;
+        const prevAvailable = product ? product.available : null;
+        if (product) product.available = Boolean(nextAvailable);
         renderProducts();
 
         try {
-          await postAdminAction({
-            action: "toggleProductAvailability",
-            id,
-            available: nextAvailable,
+          const res = await fetch(API_ORDERS, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ id, available: Boolean(nextAvailable) }),
           });
+          if (res.status === 401) {
+            showLoginScreen("הסשן פג, התחבר מחדש.");
+            return;
+          }
+          if (!res.ok) {
+            if (product && prevAvailable !== null)
+              product.available = prevAvailable;
+            renderProducts();
+          }
         } catch (err) {
           console.error("שגיאה בעדכון זמינות:", err);
+          if (product && prevAvailable !== null)
+            product.available = prevAvailable;
+          renderProducts();
         }
       }
 
       async function logoutAdmin() {
+        clearTimeout(pollTimer);
         try {
           await fetch(API_LOGOUT, {
             method: "POST",
-            credentials: "include",
+            credentials: "same-origin",
           });
         } finally {
           allOrders = [];
           allProducts = [];
           knownOrderNumbers.clear();
-          isFirstLoad = true;
-          showLoginScreen();
+          window.location.replace(HOME_URL);
         }
       }
 
@@ -581,7 +595,7 @@
             const res = await fetch(API_LOGIN, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              credentials: "include",
+              credentials: "same-origin",
               body: JSON.stringify({ username, password }),
             });
 
@@ -591,6 +605,7 @@
             }
 
             document.getElementById("loginPass").value = "";
+            isFirstLoad = true;
             await loadData(true);
           } catch {
             errorEl.textContent = "שגיאת תקשורת בהתחברות";
