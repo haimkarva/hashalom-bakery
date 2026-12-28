@@ -1612,6 +1612,7 @@
           .getElementById("cart-drawer")
           .classList.remove("-translate-x-full");
         document.body.style.overflow = "hidden";
+        loadMenuFromApi();
       }
 
       function closeCart() {
@@ -1679,22 +1680,23 @@
           }
         });
 
-        renderProducts();
-        updateCartUI();
-
-        const displayNames =
-          markedNames.length > 0 ? markedNames : unavailableNames;
-        const msg =
-          displayNames.length > 0
-            ? `הפריטים הבאים אזלו מהמלאי להיום וסומנו בסל: ${displayNames.join(", ")}. הסר אותם כדי להמשיך.`
-            : "חלק מהפריטים בסל אזלו מהמלאי.";
-        showCartNotice(msg);
-
         const errorEl = document.getElementById("form-error");
         if (errorEl) {
           errorEl.textContent = "";
           errorEl.classList.add("hidden");
         }
+        showCartNotice("");
+
+        updateCartUI();
+
+        const scrollContainer = document.querySelector(
+          "#cart-drawer .overflow-y-auto",
+        );
+        if (scrollContainer) {
+          scrollContainer.scrollTop = 0;
+        }
+
+        renderProducts();
       }
 
       async function submitOrder() {
@@ -1848,9 +1850,32 @@
           }
 
           if (!res.ok || !result || result.success !== true) {
-            if (result && result.code === "OUT_OF_STOCK") {
+            const errMsg = String((result && result.error) || "");
+            const looksOutOfStock =
+              (result && result.code === "OUT_OF_STOCK") ||
+              errMsg.includes("אזלו מהמלאי") ||
+              errMsg.includes("אזל מהמלאי");
+
+            if (looksOutOfStock) {
+              let fallbackNames = Array.isArray(result?.unavailableNames)
+                ? result.unavailableNames
+                : [];
+              if (fallbackNames.length === 0 && errMsg.includes(":")) {
+                fallbackNames = errMsg
+                  .split(":")
+                  .slice(1)
+                  .join(":")
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+              }
+
               isSubmitting = false;
-              handleOutOfStockResponse(result);
+              handleOutOfStockResponse({
+                ...(result || {}),
+                code: "OUT_OF_STOCK",
+                unavailableNames: fallbackNames,
+              });
               return;
             }
             if (result && result.code === "PRICE_MISMATCH") {
