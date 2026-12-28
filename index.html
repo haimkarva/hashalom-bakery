@@ -589,6 +589,21 @@
 
       <div class="flex-1 overflow-y-auto p-5 space-y-6">
         <div
+          id="out-of-stock-banner"
+          role="alert"
+          class="hidden rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950 flex items-center justify-between gap-3"
+        >
+          <span id="out-of-stock-banner-text"></span>
+          <button
+            type="button"
+            onclick="removeAllOutOfStockItems()"
+            class="shrink-0 rounded-xl border border-amber-400 bg-amber-100 hover:bg-amber-200 px-3 py-1.5 text-xs font-bold text-amber-950 transition-colors"
+          >
+            הסר פריטים שאזלו
+          </button>
+        </div>
+
+        <div
           id="cart-notice"
           class="hidden rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950"
         ></div>
@@ -840,6 +855,7 @@
       let products = [];
       let activeCategory = "all";
       let cart = JSON.parse(localStorage.getItem("shalom_bakery_cart") || "{}");
+      let outOfStockCartIds = new Set();
       let deliveryMethod = "delivery";
       let isSubmitting = false;
       let isLoadingMenu = false;
@@ -1092,25 +1108,40 @@
       }
 
       function syncCartWithLoadedMenu() {
-        const removedNames = [];
         Object.keys(cart).forEach((id) => {
-          const product = products.find((p) => String(p.id) === String(id));
+          const key = String(id);
+          const product = products.find((p) => String(p.id) === key);
           if (!product) {
             delete cart[id];
+            outOfStockCartIds.delete(key);
             return;
           }
           if (product.available === false) {
-            removedNames.push(product.name || `פריט #${id}`);
-            delete cart[id];
+            outOfStockCartIds.add(key);
+          } else {
+            outOfStockCartIds.delete(key);
           }
         });
 
         localStorage.setItem("shalom_bakery_cart", JSON.stringify(cart));
-        if (removedNames.length > 0) {
-          showCartNotice(
-            `הפריטים הבאים אזלו להיום והוסרו מהסל: ${removedNames.join(", ")}`,
-          );
+        updateCartUI();
+      }
+
+      function removeAllOutOfStockItems() {
+        outOfStockCartIds.forEach((id) => {
+          delete cart[id];
+        });
+        outOfStockCartIds.clear();
+        localStorage.setItem("shalom_bakery_cart", JSON.stringify(cart));
+        showCartNotice("");
+
+        const errorEl = document.getElementById("form-error");
+        if (errorEl) {
+          errorEl.textContent = "";
+          errorEl.classList.add("hidden");
         }
+
+        renderProducts();
         updateCartUI();
       }
 
@@ -1351,6 +1382,7 @@
         const next = current + delta;
         if (next <= 0) {
           delete cart[key];
+          outOfStockCartIds.delete(key);
         } else {
           cart[key] = next;
         }
@@ -1361,7 +1393,9 @@
       }
 
       function removeItem(productId) {
-        delete cart[String(productId)];
+        const key = String(productId);
+        delete cart[key];
+        outOfStockCartIds.delete(key);
         showCartNotice("");
         localStorage.setItem("shalom_bakery_cart", JSON.stringify(cart));
         renderProducts();
@@ -1371,21 +1405,34 @@
       function getCartTotals() {
         let totalCount = 0;
         let subtotal = 0;
-        const items = Object.entries(cart)
-          .map(([id, qty]) => {
-            const product = products.find((p) => String(p.id) === String(id));
-            if (!product || product.available === false) return null;
-            const unitPrice = Number(product.price) || 0;
-            const lineTotal = unitPrice * qty;
-            totalCount += qty;
-            subtotal += lineTotal;
-            return { product, qty, lineTotal };
-          })
-          .filter(Boolean);
+        const items = [];
+        const blockedItems = [];
+
+        Object.entries(cart).forEach(([id, qty]) => {
+          const key = String(id);
+          const product = products.find((p) => String(p.id) === key);
+          if (!product) return;
+
+          const unitPrice = Number(product.price) || 0;
+          const lineTotal = unitPrice * qty;
+          const isOutOfStock =
+            outOfStockCartIds.has(key) || product.available === false;
+
+          if (isOutOfStock) {
+            blockedItems.push({ product, qty, lineTotal, isOutOfStock: true });
+            return;
+          }
+
+          totalCount += qty;
+          subtotal += lineTotal;
+          items.push({ product, qty, lineTotal, isOutOfStock: false });
+        });
+
         const deliveryFee =
           totalCount > 0 && deliveryMethod === "delivery" ? DELIVERY_FEE : 0;
         return {
           items,
+          blockedItems,
           totalCount,
           subtotal,
           deliveryFee,
@@ -1394,18 +1441,44 @@
       }
 
       function updateCartUI() {
-        const { items, totalCount, subtotal, deliveryFee, total } =
-          getCartTotals();
+        const {
+          items,
+          blockedItems,
+          totalCount,
+          subtotal,
+          deliveryFee,
+          total,
+        } = getCartTotals();
+        const allCartEntries = [...items, ...blockedItems];
+        const hasBlockedItems = blockedItems.length > 0;
 
         document.getElementById("cart-badge").textContent = totalCount;
         document.getElementById("cart-drawer-count").textContent =
           `${totalCount} ${totalCount === 1 ? "פריט" : "פריטים"}`;
 
+        const bannerEl = document.getElementById("out-of-stock-banner");
+        const bannerTextEl = document.getElementById(
+          "out-of-stock-banner-text",
+        );
+        if (bannerEl && bannerTextEl) {
+          if (hasBlockedItems) {
+            bannerTextEl.textContent =
+              blockedItems.length === 1
+                ? "פריט אחד בסל אזל מהמלאי להיום"
+                : `${blockedItems.length} פריטים בסל אזלו מהמלאי להיום`;
+            bannerEl.classList.remove("hidden");
+          } else {
+            bannerTextEl.textContent = "";
+            bannerEl.classList.add("hidden");
+          }
+        }
+
         const container = document.getElementById("cart-items-container");
         const checkoutForm = document.getElementById("checkout-form-section");
         const footer = document.getElementById("cart-footer");
+        const submitBtn = document.getElementById("submit-order-btn");
 
-        if (items.length === 0) {
+        if (allCartEntries.length === 0) {
           container.innerHTML = `
             <div class="text-center py-12">
               <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-parchment text-cocoa/60 flex items-center justify-center">
@@ -1420,23 +1493,50 @@
           checkoutForm.classList.add("hidden");
           footer.classList.add("hidden");
         } else {
-          container.innerHTML = items
-            .map(({ product, qty, lineTotal }) => {
+          container.innerHTML = allCartEntries
+            .map(({ product, qty, lineTotal, isOutOfStock }) => {
               const idLiteral = JSON.stringify(String(product.id));
               const imgSrc = sanitizeImageUrl(product.image, product.name);
               return `
-              <div class="flex items-center gap-3 bg-white p-3 rounded-2xl border border-espresso/5 shadow-xs">
-                <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(product.name)}" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-parchment">
+              <div class="flex items-center gap-3 p-3 rounded-2xl border ${
+                isOutOfStock
+                  ? "bg-rose-50/75 border-rose-200"
+                  : "bg-white border-espresso/5 shadow-xs"
+              }">
+                <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(product.name)}" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-parchment ${
+                  isOutOfStock ? "grayscale opacity-60" : ""
+                }">
                 <div class="flex-1 min-w-0">
-                  <h4 class="font-semibold text-sm text-espresso truncate">${escapeHtml(product.name)}</h4>
-                  <p class="text-xs text-wheat font-bold mt-0.5">₪${lineTotal}</p>
-                  <div class="flex items-center gap-2 mt-2">
-                    <button type="button" onclick='changeQuantity(${idLiteral}, 1)' class="w-7 h-7 rounded-lg bg-parchment hover:bg-espresso hover:text-white text-espresso font-bold text-sm transition-colors">+</button>
-                    <span class="text-xs font-bold w-5 text-center">${qty}</span>
-                    <button type="button" onclick='changeQuantity(${idLiteral}, -1)' class="w-7 h-7 rounded-lg bg-parchment hover:bg-espresso hover:text-white text-espresso font-bold text-sm transition-colors">−</button>
-                  </div>
+                  ${
+                    isOutOfStock
+                      ? `<span class="inline-block mb-1 rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white">אזל להיום</span>`
+                      : ""
+                  }
+                  <h4 class="font-semibold text-sm truncate ${
+                    isOutOfStock
+                      ? "line-through text-rose-900"
+                      : "text-espresso"
+                  }">${escapeHtml(product.name)}</h4>
+                  <p class="text-xs font-bold mt-0.5 ${
+                    isOutOfStock ? "line-through text-rose-400" : "text-wheat"
+                  }">₪${lineTotal}</p>
+                  ${
+                    isOutOfStock
+                      ? `<p class="text-[11px] text-rose-700 mt-1">הוסר מחישוב הסכום</p>`
+                      : `
+                    <div class="flex items-center gap-2 mt-2">
+                      <button type="button" onclick='changeQuantity(${idLiteral}, 1)' class="w-7 h-7 rounded-lg bg-parchment hover:bg-espresso hover:text-white text-espresso font-bold text-sm transition-colors">+</button>
+                      <span class="text-xs font-bold w-5 text-center">${qty}</span>
+                      <button type="button" onclick='changeQuantity(${idLiteral}, -1)' class="w-7 h-7 rounded-lg bg-parchment hover:bg-espresso hover:text-white text-espresso font-bold text-sm transition-colors">−</button>
+                    </div>
+                  `
+                  }
                 </div>
-                <button type="button" onclick='removeItem(${idLiteral})' class="p-2 text-cocoa/50 hover:text-red-600 transition-colors" aria-label="הסר פריט">
+                <button type="button" onclick='removeItem(${idLiteral})' class="p-2 ${
+                  isOutOfStock
+                    ? "text-rose-700 hover:bg-rose-100 rounded-xl"
+                    : "text-cocoa/50 hover:text-red-600"
+                } transition-colors" aria-label="הסר פריט">
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                   </svg>
@@ -1458,6 +1558,16 @@
         document.getElementById("cart-delivery-fee").textContent =
           deliveryFee === 0 ? "חינם" : `₪${deliveryFee}`;
         document.getElementById("cart-total").textContent = `₪${total}`;
+
+        if (submitBtn && !isSubmitting) {
+          if (hasBlockedItems) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = "הסר פריטים שאזלו";
+          } else {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "שלח הזמנה";
+          }
+        }
       }
 
       function setDeliveryMethod(method) {
@@ -1538,22 +1648,21 @@
           }
         });
 
-        const removedNames = [];
+        const markedNames = [];
         unavailableIds.forEach((id) => {
           if (cart[id] !== undefined) {
+            outOfStockCartIds.add(id);
             const p = products.find((item) => String(item.id) === id);
-            removedNames.push(p?.name || `פריט #${id}`);
-            delete cart[id];
+            markedNames.push(p?.name || `פריט #${id}`);
           }
         });
-        localStorage.setItem("shalom_bakery_cart", JSON.stringify(cart));
 
         renderProducts();
         updateCartUI();
 
         const msg =
-          removedNames.length > 0
-            ? `הפריטים הבאים אזלו בדיוק עכשיו והוסרו מהסל: ${removedNames.join(", ")}. הסכום עודכן.`
+          markedNames.length > 0
+            ? `הפריטים הבאים אזלו מהמלאי להיום וסומנו בסל: ${markedNames.join(", ")}. הסר אותם כדי להמשיך.`
             : result.error || "חלק מהפריטים בסל אזלו מהמלאי.";
         showCartNotice(msg);
 
@@ -1574,6 +1683,19 @@
         const phoneEl = document.getElementById("customer-phone");
         const addressEl = document.getElementById("customer-address");
         const notesEl = document.getElementById("customer-notes");
+
+        const hasBlockedItems = Object.keys(cart).some((id) =>
+          outOfStockCartIds.has(String(id)),
+        );
+        if (hasBlockedItems) {
+          if (errorEl) {
+            errorEl.textContent =
+              "יש להסיר מהסל את הפריטים שסומנו כ-אזל להיום לפני שליחת ההזמנה.";
+            errorEl.classList.remove("hidden");
+          }
+          updateCartUI();
+          return;
+        }
 
         const name = nameEl.value.trim();
         const phone = phoneEl.value.trim();
@@ -1704,12 +1826,8 @@
 
           if (!res.ok || !result || result.success !== true) {
             if (result && result.code === "OUT_OF_STOCK") {
-              handleOutOfStockResponse(result);
               isSubmitting = false;
-              if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.textContent = "שלח הזמנה";
-              }
+              handleOutOfStockResponse(result);
               return;
             }
             if (result && result.code === "PRICE_MISMATCH") {
@@ -1746,6 +1864,9 @@
 
           showCartNotice("");
           document
+            .getElementById("out-of-stock-banner")
+            ?.classList.add("hidden");
+          document
             .getElementById("cart-items-container")
             .classList.add("hidden");
           document
@@ -1778,6 +1899,7 @@
             successEl.classList.add("flex");
           }
           cart = {};
+          outOfStockCartIds.clear();
           localStorage.removeItem("shalom_bakery_cart");
           const badgeEl = document.getElementById("cart-badge");
           if (badgeEl) badgeEl.textContent = "0";
@@ -1800,6 +1922,7 @@
 
       function resetOrderAndClose() {
         cart = {};
+        outOfStockCartIds.clear();
         localStorage.removeItem("shalom_bakery_cart");
         showCartNotice("");
         isSubmitting = false;
