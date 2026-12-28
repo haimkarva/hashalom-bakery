@@ -237,7 +237,7 @@
               class="text-lg sm:text-xl text-linen/90 font-light leading-relaxed mb-9 max-w-xl"
             >
               במאפיית השלום אנו משלבים קמחים מקומיים מובחרים, התפחה איטית של 48
-              שעות ומסורת אפייה כפרית – עד אליכם הביתה בלחיצת כפתור.
+              שעות ומסורת אפייה כפרית – לאיסוף טרי מהמאפייה בלחיצת כפתור.
             </p>
             <div class="flex flex-col sm:flex-row gap-4">
               <a
@@ -398,8 +398,7 @@
           </div>
           <div class="flex flex-col sm:items-end gap-2">
             <p class="text-cocoa text-sm max-w-md">
-              הוסיפו פריטים לסל, בחרו משלוח עד הבית או איסוף עצמי ושלחו את
-              ההזמנה ישירות למאפייה.
+              הוסיפו פריטים לסל ושלחו הזמנה לאיסוף עצמי ישירות מהמאפייה.
             </p>
             <button
               type="button"
@@ -623,7 +622,7 @@
                 type="button"
                 onclick="setDeliveryMethod('delivery')"
                 id="btn-delivery"
-                class="p-3 rounded-2xl border-2 text-right transition-all"
+                class="hidden p-3 rounded-2xl border-2 text-right transition-all"
               >
                 <span class="block font-semibold text-sm">משלוח עד הבית</span>
                 <span class="text-xs text-cocoa">₪20</span>
@@ -632,7 +631,7 @@
                 type="button"
                 onclick="setDeliveryMethod('pickup')"
                 id="btn-pickup"
-                class="p-3 rounded-2xl border-2 text-right transition-all"
+                class="col-span-2 p-3 rounded-2xl border-2 border-wheat bg-wheat/10 text-espresso text-right transition-all cursor-default"
               >
                 <span class="block font-semibold text-sm">איסוף עצמי</span>
                 <span class="text-xs text-cocoa">חינם מהמאפייה</span>
@@ -668,7 +667,7 @@
                 class="w-full px-4 py-2.5 rounded-xl bg-white border border-espresso/15 focus:border-wheat focus:ring-2 focus:ring-wheat/20 outline-none text-sm text-right"
               />
             </div>
-            <div id="address-field-wrapper">
+            <div id="address-field-wrapper" class="hidden">
               <label
                 for="customer-address"
                 class="block text-xs font-medium text-cocoa mb-1"
@@ -685,12 +684,12 @@
               <label
                 for="customer-notes"
                 class="block text-xs font-medium text-cocoa mb-1"
-                >הערות למאפייה / לשליח</label
+                >הערות למאפייה</label
               >
               <textarea
                 id="customer-notes"
                 rows="2"
-                placeholder="למשל: לפרוס את הלחם, ללא אגוזים, קוד לבניין..."
+                placeholder="למשל: לפרוס את הלחם, ללא אגוזים..."
                 class="w-full px-4 py-2.5 rounded-xl bg-white border border-espresso/15 focus:border-wheat focus:ring-2 focus:ring-wheat/20 outline-none text-sm resize-none"
               ></textarea>
             </div>
@@ -753,7 +752,7 @@
 
       <div
         id="cart-footer"
-        class="p-5 bg-white border-t border-espresso/10 space-y-4 hidden"
+        class="p-5 bg-white border-t border-espresso/10 space-y-3 hidden"
       >
         <div class="space-y-1.5 text-sm">
           <div class="flex justify-between text-cocoa">
@@ -761,8 +760,8 @@
             <span id="cart-subtotal">₪0</span>
           </div>
           <div class="flex justify-between text-cocoa">
-            <span id="delivery-fee-label">משלוח</span>
-            <span id="cart-delivery-fee">₪20</span>
+            <span id="delivery-fee-label">איסוף עצמי מהמאפייה</span>
+            <span id="cart-delivery-fee">חינם</span>
           </div>
           <div
             class="flex justify-between font-bold text-lg text-espresso pt-2 border-t border-espresso/10"
@@ -778,6 +777,16 @@
         >
           <span>שלח הזמנה</span>
         </button>
+        <div class="text-center">
+          <button
+            type="button"
+            id="clear-draft-btn"
+            onclick="clearCartDraft()"
+            class="text-xs font-semibold text-cocoa hover:text-rose-700 underline underline-offset-4 py-1 transition-colors disabled:opacity-40"
+          >
+            רוקן סל / בטל טיוטה
+          </button>
+        </div>
       </div>
     </aside>
 
@@ -848,6 +857,7 @@
     <script>
       const MENU_API_URL = "/api/menu";
       const MENU_POLL_INTERVAL_MS = 5 * 60 * 1000;
+      const ENABLE_DELIVERY = false;
       const DELIVERY_FEE = 20;
       const BAKERY_NAME = "מאפיית השלום";
 
@@ -856,11 +866,13 @@
       let activeCategory = "all";
       let cart = JSON.parse(localStorage.getItem("shalom_bakery_cart") || "{}");
       let outOfStockCartIds = new Set();
-      let deliveryMethod = "delivery";
+      let deliveryMethod = "pickup";
       let isSubmitting = false;
       let isLoadingMenu = false;
       let hasLoadedMenuOnce = false;
       let menuPollTimer = null;
+      let confirmClearDraft = false;
+      let clearDraftTimer = null;
 
       function normalizeId(val) {
         return String(val ?? "").trim();
@@ -898,6 +910,49 @@
         }
         noticeEl.textContent = message;
         noticeEl.classList.remove("hidden");
+      }
+
+      function resetClearDraftState() {
+        confirmClearDraft = false;
+        if (clearDraftTimer !== null) {
+          clearTimeout(clearDraftTimer);
+          clearDraftTimer = null;
+        }
+        const btn = document.getElementById("clear-draft-btn");
+        if (btn) {
+          btn.textContent = "רוקן סל / בטל טיוטה";
+          btn.classList.remove("text-rose-700", "font-bold");
+        }
+      }
+
+      function clearCartDraft() {
+        if (isSubmitting) return;
+
+        if (!confirmClearDraft) {
+          confirmClearDraft = true;
+          const btn = document.getElementById("clear-draft-btn");
+          if (btn) {
+            btn.textContent = "לחץ שוב לאישור ריקון הסל";
+            btn.classList.add("text-rose-700", "font-bold");
+          }
+          clearDraftTimer = setTimeout(resetClearDraftState, 4000);
+          return;
+        }
+
+        resetClearDraftState();
+        cart = {};
+        outOfStockCartIds.clear();
+        localStorage.removeItem("shalom_bakery_cart");
+        showCartNotice("");
+
+        const errorEl = document.getElementById("form-error");
+        if (errorEl) {
+          errorEl.textContent = "";
+          errorEl.classList.add("hidden");
+        }
+
+        renderProducts();
+        updateCartUI();
       }
 
       function formatIls(amount) {
@@ -1399,6 +1454,7 @@
         } else {
           cart[key] = next;
         }
+        resetClearDraftState();
         showCartNotice("");
         localStorage.setItem("shalom_bakery_cart", JSON.stringify(cart));
         renderProducts();
@@ -1409,6 +1465,7 @@
         const key = normalizeId(productId);
         delete cart[key];
         outOfStockCartIds.delete(key);
+        resetClearDraftState();
         showCartNotice("");
         localStorage.setItem("shalom_bakery_cart", JSON.stringify(cart));
         renderProducts();
@@ -1441,8 +1498,10 @@
           items.push({ product, qty, lineTotal, isOutOfStock: false });
         });
 
+        const effectiveDelivery =
+          ENABLE_DELIVERY && deliveryMethod === "delivery";
         const deliveryFee =
-          totalCount > 0 && deliveryMethod === "delivery" ? DELIVERY_FEE : 0;
+          totalCount > 0 && effectiveDelivery ? DELIVERY_FEE : 0;
         return {
           items,
           blockedItems,
@@ -1492,8 +1551,10 @@
         const checkoutForm = document.getElementById("checkout-form-section");
         const footer = document.getElementById("cart-footer");
         const submitBtn = document.getElementById("submit-order-btn");
+        const clearDraftBtn = document.getElementById("clear-draft-btn");
 
         if (allCartEntries.length === 0) {
+          resetClearDraftState();
           container.innerHTML = `
             <div class="text-center py-12">
               <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-parchment text-cocoa/60 flex items-center justify-center">
@@ -1565,11 +1626,11 @@
           footer.classList.remove("hidden");
         }
 
+        const effectiveDelivery =
+          ENABLE_DELIVERY && deliveryMethod === "delivery";
         document.getElementById("cart-subtotal").textContent = `₪${subtotal}`;
         document.getElementById("delivery-fee-label").textContent =
-          deliveryMethod === "delivery"
-            ? "משלוח עד הבית"
-            : "איסוף עצמי מהמאפייה";
+          effectiveDelivery ? "משלוח עד הבית" : "איסוף עצמי מהמאפייה";
         document.getElementById("cart-delivery-fee").textContent =
           deliveryFee === 0 ? "חינם" : `₪${deliveryFee}`;
         document.getElementById("cart-total").textContent = `₪${total}`;
@@ -1578,10 +1639,13 @@
           submitBtn.disabled = hasBlockedItems;
           submitBtn.textContent = "שלח הזמנה";
         }
+        if (clearDraftBtn) {
+          clearDraftBtn.disabled = isSubmitting;
+        }
       }
 
       function setDeliveryMethod(method) {
-        deliveryMethod = method;
+        deliveryMethod = ENABLE_DELIVERY ? method : "pickup";
         updateDeliveryButtons();
         updateCartUI();
       }
@@ -1591,6 +1655,18 @@
         const btnPickup = document.getElementById("btn-pickup");
         const addressWrapper = document.getElementById("address-field-wrapper");
 
+        if (!ENABLE_DELIVERY) {
+          deliveryMethod = "pickup";
+          if (btnDelivery) btnDelivery.classList.add("hidden");
+          if (addressWrapper) addressWrapper.classList.add("hidden");
+          if (btnPickup) {
+            btnPickup.className =
+              "col-span-2 p-3 rounded-2xl border-2 border-wheat bg-wheat/10 text-espresso text-right transition-all cursor-default";
+          }
+          return;
+        }
+
+        if (btnDelivery) btnDelivery.classList.remove("hidden");
         if (deliveryMethod === "delivery") {
           btnDelivery.className =
             "p-3 rounded-2xl border-2 border-wheat bg-wheat/10 text-espresso text-right transition-all";
@@ -1616,6 +1692,7 @@
       }
 
       function closeCart() {
+        resetClearDraftState();
         document.getElementById("cart-overlay").classList.add("hidden");
         document
           .getElementById("cart-drawer")
@@ -1722,15 +1799,25 @@
           return;
         }
 
+        const effectiveDeliveryMethod = ENABLE_DELIVERY
+          ? deliveryMethod
+          : "pickup";
         const name = nameEl.value.trim();
         const phone = phoneEl.value.trim();
-        const address = addressEl.value.trim();
+        const address =
+          effectiveDeliveryMethod === "delivery" ? addressEl.value.trim() : "";
         const notes = notesEl.value.trim();
 
-        if (!name || !phone || (deliveryMethod === "delivery" && !address)) {
+        if (
+          !name ||
+          !phone ||
+          (effectiveDeliveryMethod === "delivery" && !address)
+        ) {
           errorEl.textContent =
             "נא למלא שם מלא, מספר טלפון" +
-            (deliveryMethod === "delivery" ? " וכתובת מלאה למשלוח." : ".");
+            (effectiveDeliveryMethod === "delivery"
+              ? " וכתובת מלאה למשלוח."
+              : ".");
           errorEl.classList.remove("hidden");
           return;
         }
@@ -1773,7 +1860,7 @@
           itemsList,
           ``,
           `*סכום ביניים:* ₪${subtotal}`,
-          `*אופן קבלה:* ${deliveryMethod === "delivery" ? `משלוח עד הבית (₪${deliveryFee})` : "איסוף עצמי מהמאפייה (חינם)"}`,
+          `*אופן קבלה:* ${effectiveDeliveryMethod === "delivery" ? `משלוח עד הבית (₪${deliveryFee})` : "איסוף עצמי מהמאפייה (חינם)"}`,
           `*סה"כ לתשלום:* ₪${total}`,
           ``,
           `*פרטי לקוח:*`,
@@ -1781,7 +1868,7 @@
           `טלפון: ${phone}`,
         ];
 
-        if (deliveryMethod === "delivery") {
+        if (effectiveDeliveryMethod === "delivery") {
           lines.push(`כתובת למשלוח: ${address}`);
         }
         if (notes) {
@@ -1795,7 +1882,9 @@
         const cleanNotes = sanitizeForUrlText(notes);
         const itemsSummary = buildItemsSummary(items);
         const actionLabel =
-          deliveryMethod === "delivery" ? "מוכנה למשלוח" : "מוכנה לאיסוף";
+          effectiveDeliveryMethod === "delivery"
+            ? "מוכנה למשלוח"
+            : "מוכנה לאיסוף";
 
         const whatsappParts = [
           `${cleanBakeryName} - הזמנה ${orderNumber} ${actionLabel}`,
@@ -1810,11 +1899,13 @@
             )}`
           : "";
 
+        resetClearDraftState();
         isSubmitting = true;
         if (submitBtn) {
           submitBtn.disabled = true;
           submitBtn.textContent = "מאמת הזמנה...";
         }
+        updateCartUI();
 
         try {
           const res = await fetch("/api/orders", {
@@ -1826,7 +1917,7 @@
               orderTime,
               customerName: name,
               customerPhone: phone,
-              deliveryMethod,
+              deliveryMethod: effectiveDeliveryMethod,
               address,
               notes,
               items: orderItems,
@@ -1888,6 +1979,7 @@
                 submitBtn.disabled = false;
                 submitBtn.textContent = "שלח הזמנה";
               }
+              updateCartUI();
               return;
             }
             throw new Error(
@@ -1933,7 +2025,7 @@
             orderTime,
             customerName: name,
             customerPhone: phone,
-            deliveryMethod,
+            deliveryMethod: effectiveDeliveryMethod,
             address,
             notes,
             items,
@@ -1965,10 +2057,12 @@
             submitBtn.disabled = false;
             submitBtn.textContent = "שלח הזמנה";
           }
+          updateCartUI();
         }
       }
 
       function resetOrderAndClose() {
+        resetClearDraftState();
         cart = {};
         outOfStockCartIds.clear();
         localStorage.removeItem("shalom_bakery_cart");
