@@ -605,7 +605,7 @@
 
         <div
           id="cart-notice"
-          class="hidden rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950"
+          class="hidden rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900"
         ></div>
 
         <div id="cart-items-container" class="space-y-3"></div>
@@ -862,6 +862,10 @@
       let hasLoadedMenuOnce = false;
       let menuPollTimer = null;
 
+      function normalizeId(val) {
+        return String(val ?? "").trim();
+      }
+
       function escapeHtml(str) {
         return String(str ?? "")
           .replace(/&/g, "&amp;")
@@ -1109,8 +1113,8 @@
 
       function syncCartWithLoadedMenu() {
         Object.keys(cart).forEach((id) => {
-          const key = String(id);
-          const product = products.find((p) => String(p.id) === key);
+          const key = normalizeId(id);
+          const product = products.find((p) => normalizeId(p.id) === key);
           if (!product) {
             delete cart[id];
             outOfStockCartIds.delete(key);
@@ -1130,6 +1134,13 @@
       function removeAllOutOfStockItems() {
         outOfStockCartIds.forEach((id) => {
           delete cart[id];
+        });
+        Object.keys(cart).forEach((id) => {
+          const key = normalizeId(id);
+          const product = products.find((p) => normalizeId(p.id) === key);
+          if (outOfStockCartIds.has(key) || product?.available === false) {
+            delete cart[id];
+          }
         });
         outOfStockCartIds.clear();
         localStorage.setItem("shalom_bakery_cart", JSON.stringify(cart));
@@ -1181,7 +1192,9 @@
               : [{ id: "all", label: "הכל" }];
 
           if (
-            !categories.some((c) => String(c.id) === String(activeCategory))
+            !categories.some(
+              (c) => normalizeId(c.id) === normalizeId(activeCategory),
+            )
           ) {
             activeCategory = "all";
           }
@@ -1258,8 +1271,8 @@
         const container = document.getElementById("category-tabs");
         container.innerHTML = categories
           .map((cat) => {
-            const catId = String(cat.id);
-            const isActive = catId === String(activeCategory);
+            const catId = normalizeId(cat.id);
+            const isActive = catId === normalizeId(activeCategory);
             return `
               <button type="button" onclick="setCategory('${escapeHtml(catId)}')"
                       class="whitespace-nowrap px-5 py-2.5 rounded-full text-sm font-semibold transition-all ${
@@ -1275,7 +1288,7 @@
       }
 
       function setCategory(catId) {
-        activeCategory = String(catId);
+        activeCategory = normalizeId(catId);
         renderCategoryTabs();
         renderProducts();
       }
@@ -1286,7 +1299,7 @@
           activeCategory === "all"
             ? products
             : products.filter(
-                (p) => String(p.category) === String(activeCategory),
+                (p) => normalizeId(p.category) === normalizeId(activeCategory),
               );
 
         if (filtered.length === 0) {
@@ -1297,9 +1310,9 @@
         grid.innerHTML = filtered
           .map((product) => {
             const isAvailable = product.available !== false;
-            const qty = isAvailable ? cart[String(product.id)] || 0 : 0;
+            const qty = isAvailable ? cart[normalizeId(product.id)] || 0 : 0;
             const imgSrc = sanitizeImageUrl(product.image, product.name);
-            const idLiteral = JSON.stringify(String(product.id));
+            const idLiteral = JSON.stringify(normalizeId(product.id));
 
             return `
               <article data-product-id="${escapeHtml(product.id)}" class="bg-white rounded-3xl overflow-hidden shadow-warm border border-espresso/5 flex flex-col transition-all duration-300 group ${
@@ -1372,8 +1385,8 @@
       }
 
       function changeQuantity(productId, delta) {
-        const key = String(productId);
-        const product = products.find((p) => String(p.id) === key);
+        const key = normalizeId(productId);
+        const product = products.find((p) => normalizeId(p.id) === key);
         if (delta > 0 && product && product.available === false) {
           return;
         }
@@ -1393,7 +1406,7 @@
       }
 
       function removeItem(productId) {
-        const key = String(productId);
+        const key = normalizeId(productId);
         delete cart[key];
         outOfStockCartIds.delete(key);
         showCartNotice("");
@@ -1409,8 +1422,8 @@
         const blockedItems = [];
 
         Object.entries(cart).forEach(([id, qty]) => {
-          const key = String(id);
-          const product = products.find((p) => String(p.id) === key);
+          const key = normalizeId(id);
+          const product = products.find((p) => normalizeId(p.id) === key);
           if (!product) return;
 
           const unitPrice = Number(product.price) || 0;
@@ -1495,7 +1508,7 @@
         } else {
           container.innerHTML = allCartEntries
             .map(({ product, qty, lineTotal, isOutOfStock }) => {
-              const idLiteral = JSON.stringify(String(product.id));
+              const idLiteral = JSON.stringify(normalizeId(product.id));
               const imgSrc = sanitizeImageUrl(product.image, product.name);
               return `
               <div class="flex items-center gap-3 p-3 rounded-2xl border ${
@@ -1639,37 +1652,51 @@
           (Array.isArray(result.unavailableIds)
             ? result.unavailableIds
             : []
-          ).map(String),
+          ).map(normalizeId),
         );
+        const unavailableNames = Array.isArray(result.unavailableNames)
+          ? result.unavailableNames.map((n) => String(n).trim()).filter(Boolean)
+          : [];
 
         products.forEach((p) => {
-          if (unavailableIds.has(String(p.id))) {
+          const pId = normalizeId(p.id);
+          if (
+            unavailableIds.has(pId) ||
+            unavailableNames.includes(String(p.name || "").trim())
+          ) {
             p.available = false;
+            outOfStockCartIds.add(pId);
           }
         });
 
         const markedNames = [];
-        unavailableIds.forEach((id) => {
-          if (cart[id] !== undefined) {
-            outOfStockCartIds.add(id);
-            const p = products.find((item) => String(item.id) === id);
-            markedNames.push(p?.name || `פריט #${id}`);
+        Object.keys(cart).forEach((id) => {
+          const key = normalizeId(id);
+          const p = products.find((item) => normalizeId(item.id) === key);
+          if (
+            unavailableIds.has(key) ||
+            (p && unavailableNames.includes(String(p.name || "").trim()))
+          ) {
+            outOfStockCartIds.add(key);
+            markedNames.push(p?.name || `פריט #${key}`);
           }
         });
 
         renderProducts();
         updateCartUI();
 
+        const displayNames =
+          markedNames.length > 0 ? markedNames : unavailableNames;
         const msg =
-          markedNames.length > 0
-            ? `הפריטים הבאים אזלו מהמלאי להיום וסומנו בסל: ${markedNames.join(", ")}. הסר אותם כדי להמשיך.`
+          displayNames.length > 0
+            ? `הפריטים הבאים אזלו מהמלאי להיום וסומנו בסל: ${displayNames.join(", ")}. הסר אותם כדי להמשיך.`
             : result.error || "חלק מהפריטים בסל אזלו מהמלאי.";
         showCartNotice(msg);
 
         const errorEl = document.getElementById("form-error");
         if (errorEl) {
-          errorEl.textContent = msg;
-          errorEl.classList.remove("hidden");
+          errorEl.textContent = "";
+          errorEl.classList.add("hidden");
         }
       }
 
@@ -1685,7 +1712,7 @@
         const notesEl = document.getElementById("customer-notes");
 
         const hasBlockedItems = Object.keys(cart).some((id) =>
-          outOfStockCartIds.has(String(id)),
+          outOfStockCartIds.has(normalizeId(id)),
         );
         if (hasBlockedItems) {
           if (errorEl) {
